@@ -1,9 +1,10 @@
-import 'package:client/features/auth/presentation/pages/register_page.dart';
 import 'package:flutter/material.dart';
+import '../../../garage/presentation/pages/garage_page.dart';
 import '../state/auth_controller.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_text_field.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
+import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -33,11 +34,10 @@ class _LoginPageState extends State<LoginPage> {
 
     if (!mounted) return;
 
-    setState(() {});
-
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Вход выполнен')),
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const GaragePage()),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -82,7 +82,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 16),
                   TextButton(
-                    onPressed: (){
+                    onPressed: () {
                       Navigator.pushReplacement(
                         context,
                         MaterialPageRoute(builder: (_) => const RegisterPage()),
