@@ -17,5 +17,6 @@ class Vehicle {
     required this.year,
     required this.currentOdometer,
     required this.photoUrl,
+    
   });
 }

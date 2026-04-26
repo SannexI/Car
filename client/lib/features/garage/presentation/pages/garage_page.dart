@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../expenses/presentation/pages/expenses_page.dart';
 import '../../../../shared/widgets/bottom_bar/app_bottom_bar.dart';
 import '../../../../shared/widgets/drawer/app_drawer.dart';
 import '../state/garage_controller.dart';
@@ -54,7 +55,12 @@ class _GaragePageState extends State<GaragePage> {
             currentIndex: 0,
             onGarageTap: () {},
             onAiTap: () {},
-            onExpensesTap: () {},
+            onExpensesTap: () {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => ExpensesPage()),
+              );
+            },
           ),
           body: SafeArea(
             child: Builder(
