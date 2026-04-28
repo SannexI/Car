@@ -1,5 +1,8 @@
+import 'package:client/features/calendar/presentation/pages/calendar_page.dart';
+import 'package:client/features/diagnostics/presentation/pages/diagnostics_page.dart';
 import 'package:flutter/material.dart';
 
+import '../../../features/documents/presentation/pages/documents_page.dart';
 import 'drawer_header.dart';
 import 'drawer_items.dart';
 
@@ -43,7 +46,13 @@ class AppDrawer extends StatelessWidget {
                     DrawerItem(
                       icon: Icons.description_outlined,
                       title: 'Документы',
-                      onTap: onDocumentsTap,
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context, 
+                          MaterialPageRoute(builder: (_) => DocumentsPage()),
+                        );
+                      },
                     ),
                     DrawerItem(
                       icon: Icons.local_gas_station_outlined,
@@ -53,12 +62,24 @@ class AppDrawer extends StatelessWidget {
                     DrawerItem(
                       icon: Icons.calendar_month_outlined,
                       title: 'Календарь ТО',
-                      onTap: onCalendarTap,
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => CalendarPage()),
+                        );
+                      },
                     ),
                     DrawerItem(
                       icon: Icons.history_edu_outlined,
                       title: 'История диагностики',
-                      onTap: onDiagnosticsTap,
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => DiagnosticsPage()),
+                        );
+                      },
                     ),
                     DrawerItem(
                       icon: Icons.settings_outlined,

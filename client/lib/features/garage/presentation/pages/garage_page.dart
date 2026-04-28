@@ -41,16 +41,7 @@ class _GaragePageState extends State<GaragePage> {
       animation: _controller,
       builder: (context, _) {
         return Scaffold(
-          drawer: AppDrawer(
-            onDocumentsTap: () {},
-            onFuelTap: () {},
-            onCalendarTap: () {},
-            onDiagnosticsTap: () {},
-            onSettingsTap: () {},
-            onLogoutTap: () {
-              Navigator.pop(context);
-            },
-          ),
+          drawer: const AppDrawer(),
           bottomNavigationBar: AppBottomBar(
             currentIndex: 0,
             onGarageTap: () {},
