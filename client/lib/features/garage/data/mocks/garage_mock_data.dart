@@ -8,13 +8,13 @@ const mockVehicle = VehicleModel(
   year: 2003,
   vin: 'X9V111U31Z1111111',
   currentOdometer: 98450,
-  photoUrl: null,
+  photoUrl: 'assets/images/ford.png',
 );
 
 const mockGarageSummary = GarageSummaryModel(
   vehicleId: 'vehicle_1',
   monthlyExpenses: 13600.0,
   monthlyExpensesLabel: 'Март 2026',
-  plannedServiceTitle: 'Замена масла',
+  plannedServiceTitle: 'Запланированное ТО',
   plannedServiceSubtitle: 'Через 1000 км или 15 дней',
 );

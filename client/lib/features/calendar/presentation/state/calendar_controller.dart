@@ -204,4 +204,62 @@ class CalendarController extends ChangeNotifier {
 
     return months[month - 1];
   }
+  void updateCustomEvent({
+    required String id,
+    required String title,
+    required String description,
+    required DateTime date,
+    required String colorHex,
+  }) {
+    final index = events.indexWhere((event) => event.id == id);
+
+    if (index == -1) {
+      return;
+    }
+
+    final oldEvent = events[index];
+
+    events[index] = CalendarEvent(
+      id: oldEvent.id,
+      title: title,
+      description: description,
+      date: DateTime(date.year, date.month, date.day),
+      type: oldEvent.type,
+      colorHex: colorHex,
+    );
+
+    selectedDate = DateTime(date.year, date.month, date.day);
+    focusedMonth = DateTime(date.year, date.month, 1);
+
+    notifyListeners();
+  }
+
+  void deleteCustomEvent(String id) {
+    CalendarEvent? deletedEvent;
+
+    for (final event in events) {
+      if (event.id == id) {
+        deletedEvent = event;
+        break;
+      }
+    }
+
+    events = events.where((event) => event.id != id).toList();
+
+    if (deletedEvent != null) {
+      selectedDate = DateTime(
+        deletedEvent.date.year,
+        deletedEvent.date.month,
+        deletedEvent.date.day,
+      );
+
+      focusedMonth = DateTime(
+        deletedEvent.date.year,
+        deletedEvent.date.month,
+        1,
+      );
+    }
+
+    notifyListeners();
+  }
 }

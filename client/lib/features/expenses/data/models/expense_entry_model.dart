@@ -16,7 +16,7 @@ class ExpenseEntryModel extends ExpenseEntry {
       amount:  (map['amount'] as num).toDouble(),
       category: map['category'] as String, 
       title: map['title'] as String,
-      date: DateTime.parse(map['data'] as String),
+      date: DateTime.parse(map['date'] as String),
       description: map['description'] as String?,
     );
   }

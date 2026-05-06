@@ -35,26 +35,23 @@ class _ExpensesPageState extends State<ExpensesPage> {
   Future<void> _openAddExpensePage() async {
     final result = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const AddExpensePage()),
+      MaterialPageRoute(
+        builder: (_) => const AddExpensePage(),
+      ),
     );
 
-    if (result != null && result is ExpenseEntry) {
+    if (result is ExpenseEntry) {
       _controller.addExpense(result);
     }
   }
 
-  Map<String, List<ExpenseEntry>> _groupExpensesByDate(
-    List<ExpenseEntry> expenses,
-  ) {
-    final Map<String, List<ExpenseEntry>> grouped = {};
+  Map<String, List<ExpenseEntry>> _groupExpensesByDate(List<ExpenseEntry> expenses) {
+    final grouped = <String, List<ExpenseEntry>>{};
 
     for (final expense in expenses) {
       final key = '${expense.date.day} ${_monthName(expense.date.month)}';
 
-      if (!grouped.containsKey(key)) {
-        grouped[key] = [];
-      }
-
+      grouped.putIfAbsent(key, () => []);
       grouped[key]!.add(expense);
     }
 
@@ -87,162 +84,252 @@ class _ExpensesPageState extends State<ExpensesPage> {
       animation: _controller,
       builder: (context, _) {
         return Scaffold(
-          bottomNavigationBar: AppBottomBar(
-            currentIndex: 2,
-            onGarageTap: () {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const GaragePage()),
-              );
-            },
-            onAiTap: () {},
-            onExpensesTap: () {},
-          ),
+          backgroundColor: const Color(0xFF0D0D0D),
           body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: _controller.isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _controller.errorMessage != null
-                      ? Center(
-                          child: Text(
-                            _controller.errorMessage!,
-                            style: const TextStyle(color: Colors.redAccent),
-                          ),
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Text(
-                                  'Расходы',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const Spacer(),
-                                TextButton(
-                                  onPressed: _openAddExpensePage,
-                                  child: const Text('Добавить'),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      _controller.toggleChartMode(true);
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 10,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: _controller.showChart
-                                            ? const Color(0xFF2B6BFF)
-                                            : const Color(0xFF1A1A1A),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: const Center(
-                                        child: Text(
-                                          'Расходы',
-                                          style: TextStyle(color: Colors.white),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      _controller.toggleChartMode(false);
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 10,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: !_controller.showChart
-                                            ? const Color(0xFF2B6BFF)
-                                            : const Color(0xFF1A1A1A),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: const Center(
-                                        child: Text(
-                                          'График бензина',
-                                          style: TextStyle(color: Colors.white),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            if (_controller.summary != null)
-                              _controller.showChart
-                                  ? ExpenseChartCard(
-                                      summary: _controller.summary!,
-                                    )
-                                  : const ExpenseGraphCard(),
-                            const SizedBox(height: 16),
-                            const ExpensePeriodFilter(),
-                            const SizedBox(height: 16),
-                            Expanded(
-                              child: Builder(
-                                builder: (context) {
-                                  final groupedExpenses =
-                                      _groupExpensesByDate(_controller.expenses);
-                                  final dateKeys = groupedExpenses.keys.toList();
-
-                                  return ListView.builder(
-                                    itemCount: dateKeys.length,
-                                    itemBuilder: (context, index) {
-                                      final dateKey = dateKeys[index];
-                                      final items = groupedExpenses[dateKey]!;
-
-                                      return Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              bottom: 8,
-                                              top: 6,
-                                            ),
-                                            child: Text(
-                                              dateKey,
-                                              style: const TextStyle(
-                                                color: Colors.white70,
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                          ...items.map(
-                                            (expense) =>
-                                                ExpenseListItem(entry: expense),
-                                          ),
-                                          const SizedBox(height: 4),
-                                        ],
-                                      );
-                                    },
-                                  );
-                                },
+            child: Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF101010),
+                      borderRadius: BorderRadius.circular(18),
                     ),
+                    child: _buildContent(),
                   ),
-                ],
-              ),
+                ),
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 8,
+                  child: AppBottomBar(
+                    currentIndex: 1,
+                    onGarageTap: () {
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const GaragePage(),
+                        ),
+                      );
+                    },
+                    onAiTap: () {},
+                    onExpensesTap: () {},
+                  ),
+                ),
+              ],
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildContent() {
+    if (_controller.isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
+
+    if (_controller.errorMessage != null) {
+      return Center(
+        child: Text(
+          _controller.errorMessage!,
+          style: const TextStyle(color: Colors.redAccent),
+        ),
+      );
+    }
+
+    final groupedExpenses = _groupExpensesByDate(_controller.filteredExpenses);
+    final dateKeys = groupedExpenses.keys.toList();
+
+    return Column(
+      children: [
+        _buildHeader(),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 118),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildModeSwitcher(),
+                const SizedBox(height: 14),
+                _controller.showChart
+                    ? ExpenseChartCard(
+                        totalAmount: _controller.monthTotalAmount,
+                        periodLabel: _controller.focusedMonthLabel,
+                        categoryTotals: _controller.categoryTotals,
+                      )
+                    : ExpenseGraphCard(
+                        title: 'График бензина',
+                        entries: _controller.monthExpenses
+                            .where((e) => e.category == 'fuel')
+                            .toList(),
+                      ),
+                const SizedBox(height: 14),
+                ExpensePeriodFilter(
+                  focusedMonthLabel: _controller.focusedMonthLabel,
+                  canGoPrev: _controller.canGoToPreviousMonth,
+                  canGoNext: _controller.canGoToNextMonth,
+                  selectedCategory: _controller.selectedCategory,
+                  onPrevTap: _controller.previousMonth,
+                  onNextTap: _controller.nextMonth,
+                  onCategorySelected: _controller.selectCategory,
+                ),
+                const SizedBox(height: 14),
+                if (dateKeys.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF171717),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: const Text(
+                      'За выбранный период расходов нет',
+                      style: TextStyle(
+                        color: Colors.white54,
+                        fontSize: 14,
+                      ),
+                    ),
+                  )
+                else
+                  ...dateKeys.map((dateKey) {
+                    final items = groupedExpenses[dateKey]!;
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(2, 6, 2, 10),
+                          child: Text(
+                            dateKey,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        ...items.map(
+                          (expense) => ExpenseListItem(entry: expense),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                    );
+                  }),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHeader() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(18),
+        ),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFF1C2230),
+            Color(0xFF13294E),
+          ],
+        ),
+      ),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'Расходы',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: _openAddExpensePage,
+            child: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(
+                Icons.add,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModeSwitcher() {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF171717),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _modeButton(
+              title: 'Расходы',
+              isSelected: _controller.showChart,
+              onTap: () => _controller.toggleChartMode(true),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _modeButton(
+              title: 'График бензина',
+              isSelected: !_controller.showChart,
+              onTap: () => _controller.toggleChartMode(false),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _modeButton({
+    required String title,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF2B33A8) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          title,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: isSelected ? Colors.white : Colors.white60,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
     );
   }
 }

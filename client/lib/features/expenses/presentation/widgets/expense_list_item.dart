@@ -22,18 +22,47 @@ class ExpenseListItem extends StatelessWidget {
     }
   }
 
+  Color _resolveAccent() {
+    switch (entry.category) {
+      case 'fuel':
+        return const Color(0xFFD18B3F);
+      case 'service':
+        return const Color(0xFF4A4DFF);
+      case 'parts':
+        return const Color(0xFF8D8D8D);
+      default:
+        return const Color(0xFF00BFA5);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final accent = _resolveAccent();
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
-        borderRadius: BorderRadius.circular(18),
+        color: const Color(0xFF1A1C20),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.03),
+        ),
       ),
       child: Row(
         children: [
-          Icon(_resolveIcon(), color: Colors.white70),
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: accent.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              _resolveIcon(),
+              color: accent,
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -44,14 +73,16 @@ class ExpenseListItem extends StatelessWidget {
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
+                    fontSize: 14,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  entry.description ?? '',
+                  entry.description ?? 'Без описания',
                   style: const TextStyle(
-                    color: Colors.white60,
+                    color: Colors.white54,
                     fontSize: 12,
+                    height: 1.25,
                   ),
                 ),
               ],
@@ -63,6 +94,7 @@ class ExpenseListItem extends StatelessWidget {
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w700,
+              fontSize: 14,
             ),
           ),
         ],

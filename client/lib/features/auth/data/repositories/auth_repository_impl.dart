@@ -14,13 +14,10 @@ class AuthRepositoryImpl implements AuthRepository {
       throw Exception('Заполните все поля');
     }
 
-    if (!email.contains('@')) {
-      throw Exception('Некорректный email');
-    }
 
     return AuthUserModel.fromMock(
       email: email,
-      username: 'User_Name',
+      username: email.contains('@') ? 'User_Name': email,
     );
   }
 
@@ -36,9 +33,6 @@ class AuthRepositoryImpl implements AuthRepository {
       throw Exception('Заполните все поля');
     }
 
-    if (!email.contains('@')) {
-      throw Exception('Некорректный email');
-    }
 
     if (password.length < 6) {
       throw Exception('Пароль должен быть не короче 6 символов');

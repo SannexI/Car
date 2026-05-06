@@ -18,7 +18,7 @@ class DocumentItemModel extends DocumentItem {
       description: map['description'] as String, 
       expiresAt: map['expiresAt'] != null ? DateTime.parse(map['expiresAt'] as String)
       :null,
-      fileUrl: map['fileUrl'] as String,
+      fileUrl: map['fileUrl'] as String?,
     );
   }
 

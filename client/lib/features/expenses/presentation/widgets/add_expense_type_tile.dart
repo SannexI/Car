@@ -20,29 +20,36 @@ class AddExpenseTypeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFF1A1A1A),
-          borderRadius: BorderRadius.circular(18),
+          color: const Color(0xFF1A1C20),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? const Color(0xFF2B6BFF) : Colors.transparent,
-            width: 2,
+            color: isSelected
+                ? const Color(0xFF2B33A8)
+                : Colors.white.withOpacity(0.04),
+            width: isSelected ? 1.4 : 1,
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: const Color(0xFF2B6BFF).withOpacity(0.2),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ]
-              : null,
         ),
         child: Row(
           children: [
-            Icon(icon, color: Colors.white),
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? const Color(0xFF2B33A8).withOpacity(0.22)
+                    : Colors.white.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                icon,
+                color: Colors.white,
+              ),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -53,19 +60,23 @@ class AddExpenseTypeTile extends StatelessWidget {
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w700,
-                      fontSize: 16,
+                      fontSize: 14,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     subtitle,
                     style: const TextStyle(
-                      color: Colors.white60,
+                      color: Colors.white54,
                       fontSize: 12,
                     ),
                   ),
                 ],
               ),
+            ),
+            Icon(
+              Icons.chevron_right,
+              color: isSelected ? Colors.white : Colors.white30,
             ),
           ],
         ),

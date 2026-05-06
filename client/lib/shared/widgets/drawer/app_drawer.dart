@@ -1,25 +1,26 @@
-import 'package:client/features/calendar/presentation/pages/calendar_page.dart';
-import 'package:client/features/diagnostics/presentation/pages/diagnostics_page.dart';
 import 'package:flutter/material.dart';
 
+import '../../../features/calendar/presentation/pages/calendar_page.dart';
+import '../../../features/diagnostics/presentation/pages/diagnostics_page.dart';
 import '../../../features/documents/presentation/pages/documents_page.dart';
+import '../../../features/settings/presentation/pages/settings_page.dart';
 import 'drawer_header.dart';
 import 'drawer_items.dart';
 
 class AppDrawer extends StatelessWidget {
-  final VoidCallback? onDocumentsTap;
-  final VoidCallback? onFuelTap;
   final VoidCallback? onCalendarTap;
+  final VoidCallback? onDocumentsTap;
   final VoidCallback? onDiagnosticsTap;
+  final VoidCallback? onMapTap;
   final VoidCallback? onSettingsTap;
   final VoidCallback? onLogoutTap;
 
   const AppDrawer({
     super.key,
-    this.onDocumentsTap,
-    this.onFuelTap,
     this.onCalendarTap,
+    this.onDocumentsTap,
     this.onDiagnosticsTap,
+    this.onMapTap,
     this.onSettingsTap,
     this.onLogoutTap,
   });
@@ -27,77 +28,146 @@ class AppDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Drawer(
-      backgroundColor: const Color(0xFF111111),
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              const DrawerHeaderBlock(
-                username: 'Alexander',
-                email: 'example@mail.com',
-                vehicleTitle: 'Ford Focus 2003',
-              ),
-              const SizedBox(height: 18),
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    DrawerItem(
-                      icon: Icons.description_outlined,
-                      title: 'Документы',
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.push(
-                          context, 
-                          MaterialPageRoute(builder: (_) => DocumentsPage()),
-                        );
-                      },
-                    ),
-                    DrawerItem(
-                      icon: Icons.local_gas_station_outlined,
-                      title: 'Заправки',
-                      onTap: onFuelTap,
-                    ),
-                    DrawerItem(
-                      icon: Icons.calendar_month_outlined,
-                      title: 'Календарь ТО',
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => CalendarPage()),
-                        );
-                      },
-                    ),
-                    DrawerItem(
-                      icon: Icons.history_edu_outlined,
-                      title: 'История диагностики',
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => DiagnosticsPage()),
-                        );
-                      },
-                    ),
-                    DrawerItem(
-                      icon: Icons.settings_outlined,
-                      title: 'Настройки',
-                      onTap: onSettingsTap,
-                    ),
-                  ],
+          padding: const EdgeInsets.fromLTRB(10, 8, 18, 8),
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF0E0E0E),
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.28),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
                 ),
-              ),
-              DrawerItem(
-                icon: Icons.logout_rounded,
-                title: 'Выход',
-                isDanger: true,
-                onTap: onLogoutTap,
-              ),
-            ],
+              ],
+            ),
+            child: Column(
+              children: [
+                AppDrawerHeader(
+                  userName: 'User_Name',
+                  email: 'example@gmail.com',
+                  carLabel: 'Ford Focus 2003',
+                  onCloseTap: () {
+                    Navigator.of(context).pop();
+                  },
+                  onProfileTap: () {
+                    _openPage(context, const SettingsPage());
+                  },
+                ),
+
+                Expanded(
+                  child: Column(
+                    children: [
+                      DrawerMenuItem(
+                        icon: Icons.calendar_month_outlined,
+                        title: 'Календарь',
+                        onTap: () {
+                          if (onCalendarTap != null) {
+                            Navigator.of(context).pop();
+                            onCalendarTap!.call();
+                            return;
+                          }
+
+                          _openPage(context, const CalendarPage());
+                        },
+                      ),
+                      DrawerMenuItem(
+                        icon: Icons.description_outlined,
+                        title: 'Документы',
+                        onTap: () {
+                          if (onDocumentsTap != null) {
+                            Navigator.of(context).pop();
+                            onDocumentsTap!.call();
+                            return;
+                          }
+
+                          _openPage(context, const DocumentsPage());
+                        },
+                      ),
+                      DrawerMenuItem(
+                        icon: Icons.manage_search_outlined,
+                        title: 'История диагностики',
+                        onTap: () {
+                          if (onDiagnosticsTap != null) {
+                            Navigator.of(context).pop();
+                            onDiagnosticsTap!.call();
+                            return;
+                          }
+
+                          _openPage(context, const DiagnosticsPage());
+                        },
+                      ),
+                      DrawerMenuItem(
+                        icon: Icons.near_me_outlined,
+                        title: 'Навигация',
+                        onTap: () {
+                          if (onMapTap != null) {
+                            Navigator.of(context).pop();
+                            onMapTap!.call();
+                            return;
+                          }
+
+                          _showStub(context, 'Карта пока заглушка');
+                        },
+                      ),
+                      DrawerMenuItem(
+                        icon: Icons.settings_outlined,
+                        title: 'Настройки',
+                        onTap: () {
+                          _openPage(context, const SettingsPage());
+                        },
+                      ),
+
+                      const Spacer(),
+
+                      DrawerMenuItem(
+                        icon: Icons.logout_rounded,
+                        title: 'Выход',
+                        isDanger: true,
+                        isLast: true,
+                        onTap: () {
+                          if (onLogoutTap != null) {
+                            Navigator.of(context).pop();
+                            onLogoutTap!.call();
+                            return;
+                          }
+
+                          _showStub(context, 'Выход пока не подключён');
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  void _openPage(BuildContext context, Widget page) {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.push(
+      MaterialPageRoute(builder: (_)  => page),
+    );
+  }
+
+  void _showStub(BuildContext context, String message) {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+
+    navigator.pop();
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
       ),
     );
   }

@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 
 class AuthLogo extends StatelessWidget {
-  const AuthLogo({super.key});
+  final double size;
+  const AuthLogo({
+    super.key,
+    this.size = 150,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return const Icon(
+    return Icon(
       Icons.garage_outlined,
-      size: 72,
+      size: size,
+      color: Colors.white.withOpacity(0.82),
     );
   }
 }

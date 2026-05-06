@@ -2,53 +2,80 @@ import 'package:flutter/material.dart';
 
 class OdometerBlock extends StatelessWidget {
   final int currentOdometer;
+  final VoidCallback onAddTap;
 
   const OdometerBlock({
     super.key,
     required this.currentOdometer,
+    required this.onAddTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: RichText(
-              text: TextSpan(
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: Colors.white,
-                    ),
-                children: [
-                  TextSpan(
-                    text: '$currentOdometer',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                        ),
+    return Row(
+      children: [
+        Expanded(
+          child: RichText(
+            text: TextSpan(
+              children: [
+                TextSpan(
+                  text: _formatMileage(currentOdometer),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 34,
+                    fontWeight: FontWeight.w800,
+                    height: 1,
                   ),
-                  const TextSpan(text: ' км'),
-                ],
-              ),
+                ),
+                TextSpan(
+                  text: ' км пробега',
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.82),
+                    fontSize: 18,
+                    fontStyle: FontStyle.italic,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ),
-          Container(
+        ),
+        InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onAddTap,
+          child: Container(
             width: 42,
             height: 42,
-            decoration: const BoxDecoration(
-              color: Color(0xFF2B6BFF),
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withOpacity(0.20),
+              ),
             ),
-            child: const Icon(Icons.add, color: Colors.white),
+            child: const Icon(
+              Icons.add,
+              color: Colors.white,
+              size: 24,
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
+  }
+
+  String _formatMileage(int value) {
+    final raw = value.toString();
+    final buffer = StringBuffer();
+
+    for (int i = 0; i < raw.length; i++) {
+      final reversedIndex = raw.length - i;
+      buffer.write(raw[i]);
+
+      if (reversedIndex > 1 && reversedIndex % 3 == 1) {
+        buffer.write(' ');
+      }
+    }
+
+    return buffer.toString();
   }
 }

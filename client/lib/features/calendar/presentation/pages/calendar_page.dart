@@ -1,8 +1,10 @@
 import 'package:client/shared/widgets/drawer/app_drawer.dart';
 import 'package:flutter/material.dart';
+
 import '../../../../shared/widgets/bottom_bar/app_bottom_bar.dart';
 import '../../../expenses/presentation/pages/expenses_page.dart';
 import '../../../garage/presentation/pages/garage_page.dart';
+import '../../domain/entities/calendar_event.dart';
 import '../state/calendar_controller.dart';
 import '../widgets/calendar_event_list.dart';
 import '../widgets/calendar_grid.dart';
@@ -92,7 +94,6 @@ class _CalendarPageState extends State<CalendarPage> {
         child: Column(
           children: [
             _buildHeader(scaffoldContext),
-
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
@@ -100,13 +101,9 @@ class _CalendarPageState extends State<CalendarPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildMonthSelector(),
-
                     const SizedBox(height: 12),
-
                     _buildCalendarFilters(),
-
                     const SizedBox(height: 12),
-
                     Expanded(
                       flex: 6,
                       child: CalendarGrid(
@@ -116,9 +113,7 @@ class _CalendarPageState extends State<CalendarPage> {
                         markerColors: _controller.markerColorsOnDay,
                       ),
                     ),
-
                     const SizedBox(height: 16),
-
                     const Text(
                       'События на выбранную дату:',
                       style: TextStyle(
@@ -127,13 +122,12 @@ class _CalendarPageState extends State<CalendarPage> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-
                     const SizedBox(height: 10),
-
                     Expanded(
                       flex: 2,
                       child: CalendarEventList(
                         events: _controller.eventsForSelectedDay,
+                        onEventTap: _showEditMarkSheet,
                       ),
                     ),
                   ],
@@ -183,9 +177,7 @@ class _CalendarPageState extends State<CalendarPage> {
               ),
             ),
           ),
-
           const SizedBox(width: 12),
-
           const Expanded(
             child: Text(
               'Календарь',
@@ -196,7 +188,6 @@ class _CalendarPageState extends State<CalendarPage> {
               ),
             ),
           ),
-
           InkWell(
             borderRadius: BorderRadius.circular(14),
             onTap: _showAddMarkSheet,
@@ -225,9 +216,7 @@ class _CalendarPageState extends State<CalendarPage> {
           icon: Icons.chevron_left,
           onTap: _controller.previousMonth,
         ),
-
         const SizedBox(width: 8),
-
         Container(
           padding: const EdgeInsets.symmetric(
             horizontal: 14,
@@ -246,9 +235,7 @@ class _CalendarPageState extends State<CalendarPage> {
             ),
           ),
         ),
-
         const SizedBox(width: 8),
-
         _monthArrowButton(
           icon: Icons.chevron_right,
           onTap: _controller.nextMonth,
@@ -351,7 +338,7 @@ class _CalendarPageState extends State<CalendarPage> {
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            return Padding(
+            return SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 18,
                 18,
@@ -370,24 +357,18 @@ class _CalendarPageState extends State<CalendarPage> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-
                   const SizedBox(height: 16),
-
                   _sheetTextField(
                     controller: titleController,
                     hint: 'Название',
                   ),
-
                   const SizedBox(height: 10),
-
                   _sheetTextField(
                     controller: descriptionController,
                     hint: 'Описание',
                     maxLines: 2,
                   ),
-
                   const SizedBox(height: 14),
-
                   InkWell(
                     borderRadius: BorderRadius.circular(12),
                     onTap: () async {
@@ -429,9 +410,7 @@ class _CalendarPageState extends State<CalendarPage> {
                       ),
                     ),
                   ),
-
                   const SizedBox(height: 14),
-
                   const Text(
                     'Цвет метки',
                     style: TextStyle(
@@ -439,9 +418,7 @@ class _CalendarPageState extends State<CalendarPage> {
                       fontSize: 13,
                     ),
                   ),
-
                   const SizedBox(height: 10),
-
                   Row(
                     children: availableColors.map((colorHex) {
                       final isSelected = selectedColorHex == colorHex;
@@ -470,9 +447,7 @@ class _CalendarPageState extends State<CalendarPage> {
                       );
                     }).toList(),
                   ),
-
                   const SizedBox(height: 20),
-
                   SizedBox(
                     width: double.infinity,
                     height: 48,
@@ -530,6 +505,246 @@ class _CalendarPageState extends State<CalendarPage> {
     }
   }
 
+  Future<void> _showEditMarkSheet(CalendarEvent event) async {
+    final titleController = TextEditingController(text: event.title);
+    final descriptionController = TextEditingController(
+      text: event.description,
+    );
+
+    DateTime selectedDate = event.date;
+    String selectedColorHex = event.colorHex;
+
+    const availableColors = [
+      '#2B6BFF',
+      '#4A4DFF',
+      '#20C997',
+      '#FFC107',
+      '#FF5252',
+    ];
+
+    final result = await showModalBottomSheet<_EditedCalendarMark>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF171717),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(22),
+        ),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                18,
+                18,
+                MediaQuery.of(context).viewInsets.bottom + 18,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Редактировать событие',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _sheetTextField(
+                    controller: titleController,
+                    hint: 'Название',
+                  ),
+                  const SizedBox(height: 10),
+                  _sheetTextField(
+                    controller: descriptionController,
+                    hint: 'Описание',
+                    maxLines: 2,
+                  ),
+                  const SizedBox(height: 14),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: selectedDate,
+                        firstDate: DateTime(2020, 1, 1),
+                        lastDate: DateTime(2035, 12, 31),
+                      );
+
+                      if (picked != null) {
+                        setModalState(() {
+                          selectedDate = picked;
+                        });
+                      }
+                    },
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF101010),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.calendar_month,
+                            color: Colors.white70,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            '${selectedDate.day}.${selectedDate.month}.${selectedDate.year}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Цвет метки',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: availableColors.map((colorHex) {
+                      final isSelected = selectedColorHex == colorHex;
+
+                      return GestureDetector(
+                        onTap: () {
+                          setModalState(() {
+                            selectedColorHex = colorHex;
+                          });
+                        },
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          margin: const EdgeInsets.only(right: 10),
+                          decoration: BoxDecoration(
+                            color: _parseColor(colorHex),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isSelected
+                                  ? Colors.white
+                                  : Colors.transparent,
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(
+                                color: Color(0xFFFF5252),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: () {
+                              Navigator.pop(
+                                sheetContext,
+                                _EditedCalendarMark.delete(event.id),
+                              );
+                            },
+                            child: const Text(
+                              'Удалить',
+                              style: TextStyle(
+                                color: Color(0xFFFF5252),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF2B6BFF),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: () {
+                              final title = titleController.text.trim();
+
+                              if (title.isEmpty) {
+                                return;
+                              }
+
+                              Navigator.pop(
+                                sheetContext,
+                                _EditedCalendarMark.save(
+                                  id: event.id,
+                                  title: title,
+                                  description:
+                                      descriptionController.text.trim(),
+                                  date: selectedDate,
+                                  colorHex: selectedColorHex,
+                                ),
+                              );
+                            },
+                            child: const Text(
+                              'Сохранить',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    titleController.dispose();
+    descriptionController.dispose();
+
+    if (result == null) {
+      return;
+    }
+
+    if (result.shouldDelete) {
+      _controller.deleteCustomEvent(result.id);
+      return;
+    }
+
+    _controller.updateCustomEvent(
+      id: result.id,
+      title: result.title,
+      description: result.description,
+      date: result.date,
+      colorHex: result.colorHex,
+    );
+  }
+
   Widget _sheetTextField({
     required TextEditingController controller,
     required String hint,
@@ -553,13 +768,21 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Color _parseColor(String hex) {
-    var value = hex.replaceAll('#', '');
+    try {
+      var value = hex.trim().replaceAll('#', '');
 
-    if (value.length == 6) {
-      value = 'FF$value';
+      if (value.startsWith('0x')) {
+        value = value.substring(2);
+      }
+
+      if (value.length == 6) {
+        value = 'FF$value';
+      }
+
+      return Color(int.parse(value, radix: 16));
+    } catch (_) {
+      return const Color(0xFF4A4DFF);
     }
-
-    return Color(int.parse(value, radix: 16));
   }
 }
 
@@ -575,4 +798,50 @@ class _NewCalendarMark {
     required this.date,
     required this.colorHex,
   });
+}
+
+class _EditedCalendarMark {
+  final String id;
+  final String title;
+  final String description;
+  final DateTime date;
+  final String colorHex;
+  final bool shouldDelete;
+
+  const _EditedCalendarMark._({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.date,
+    required this.colorHex,
+    required this.shouldDelete,
+  });
+
+  factory _EditedCalendarMark.save({
+    required String id,
+    required String title,
+    required String description,
+    required DateTime date,
+    required String colorHex,
+  }) {
+    return _EditedCalendarMark._(
+      id: id,
+      title: title,
+      description: description,
+      date: date,
+      colorHex: colorHex,
+      shouldDelete: false,
+    );
+  }
+
+  factory _EditedCalendarMark.delete(String id) {
+    return _EditedCalendarMark._(
+      id: id,
+      title: '',
+      description: '',
+      date: DateTime.now(),
+      colorHex: '#2B6BFF',
+      shouldDelete: true,
+    );
+  }
 }

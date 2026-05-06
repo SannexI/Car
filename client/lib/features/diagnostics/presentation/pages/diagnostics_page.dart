@@ -1,11 +1,14 @@
+import 'package:client/shared/widgets/drawer/app_drawer.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../shared/widgets/bottom_bar/app_bottom_bar.dart';
-import '../../../../shared/widgets/drawer/app_drawer.dart';
 import '../../../expenses/presentation/pages/expenses_page.dart';
 import '../../../garage/presentation/pages/garage_page.dart';
+import '../../domain/entities/diagnostic_record.dart';
 import '../state/diagnostics_controller.dart';
 import '../widgets/diagnostic_record_card.dart';
+import 'diagnostic_details_page.dart';
+import 'diagnostic_form_page.dart';
 
 class DiagnosticsPage extends StatefulWidget {
   const DiagnosticsPage({super.key});
@@ -197,7 +200,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
 
           InkWell(
             borderRadius: BorderRadius.circular(14),
-            onTap: () {},
+            onTap: _openAddDiagnosticPage,
             child: Container(
               width: 42,
               height: 42,
@@ -353,10 +356,41 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
       itemCount: records.length,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
+        final record = records[index];
+
         return DiagnosticRecordCard(
-          record: records[index],
+          record: record,
+          onTap: () => _openDetailsPage(record),
         );
       },
     );
+  }
+
+  Future<void> _openAddDiagnosticPage() async {
+    final newRecord = await Navigator.push<DiagnosticRecord>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const DiagnosticFormPage(),
+      ),
+    );
+
+    if (newRecord != null) {
+      _controller.addRecord(newRecord);
+    }
+  }
+
+  Future<void> _openDetailsPage(DiagnosticRecord record) async {
+    final updatedRecord = await Navigator.push<DiagnosticRecord>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DiagnosticDetailsPage(
+          record: record,
+        ),
+      ),
+    );
+
+    if (updatedRecord != null) {
+      _controller.updateRecord(updatedRecord);
+    }
   }
 }

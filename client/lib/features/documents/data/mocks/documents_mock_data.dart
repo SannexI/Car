@@ -9,7 +9,7 @@ final mockDocuments = <DocumentItemModel>[
     expiresAt: DateTime.now(),
   ),
   DocumentItemModel(
-    id: '1', 
+    id: '2', 
     type: 'pts', 
     title: 'ПТС', 
     description: 'Паспорт транспортного средства'
@@ -19,6 +19,6 @@ final mockDocuments = <DocumentItemModel>[
     type: 'license', 
     title: 'Водительские права', 
     description: 'Личный документ водителя',
-    expiresAt: DateTime(2029, 9, 13),
+    expiresAt: DateTime(2029, 09, 13),
   ),
 ];

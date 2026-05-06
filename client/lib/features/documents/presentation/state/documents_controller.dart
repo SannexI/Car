@@ -9,7 +9,8 @@ class DocumentsController extends ChangeNotifier {
 
   DocumentsController({
     GetDocumentsUseCase? getDocumentsUseCase,
-  }): _getDocumentsUseCase = getDocumentsUseCase ?? GetDocumentsUseCase(DocumentsRepositoryImpl());
+  }) : _getDocumentsUseCase =
+            getDocumentsUseCase ?? GetDocumentsUseCase(DocumentsRepositoryImpl());
 
   bool isLoading = false;
   String? errorMessage;
@@ -23,10 +24,61 @@ class DocumentsController extends ChangeNotifier {
 
       documents = await _getDocumentsUseCase();
     } catch (e) {
-      errorMessage = e.toString().replaceFirst('Exception', '');
+      errorMessage = e.toString().replaceFirst('Exception: ', '');
     } finally {
       isLoading = false;
       notifyListeners();
     }
+  }
+
+  void addDocument({
+    required String type,
+    required String title,
+    required String description,
+    DateTime? expiresAt,
+    String? fileUrl,
+  }) {
+    final document = DocumentItem(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      type: type,
+      title: title,
+      description: description,
+      expiresAt: expiresAt,
+      fileUrl: fileUrl,
+    );
+
+    documents = [document, ...documents];
+    notifyListeners();
+  }
+
+  void updateDocument({
+    required String id,
+    required String type,
+    required String title,
+    required String description,
+    DateTime? expiresAt,
+    String? fileUrl,
+  }) {
+    documents = documents.map((document) {
+      if (document.id != id) {
+        return document;
+      }
+
+      return DocumentItem(
+        id: document.id,
+        type: type,
+        title: title,
+        description: description,
+        expiresAt: expiresAt,
+        fileUrl: fileUrl,
+      );
+    }).toList();
+
+    notifyListeners();
+  }
+
+  void deleteDocument(String id) {
+    documents = documents.where((document) => document.id != id).toList();
+    notifyListeners();
   }
 }
