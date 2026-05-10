@@ -7,6 +7,14 @@ class AuthUserModel extends AuthUser {
     required super.username,
   });
 
+  factory AuthUserModel.fromJson(Map<String, dynamic> json) {
+    return AuthUserModel(
+      id: json['id'] as String, 
+      email: json['email'] as String, 
+      username: json['username'] as String,
+    );
+  }
+
   factory AuthUserModel.fromMock({
     required String email, 
     required String username,
