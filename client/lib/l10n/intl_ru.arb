@@ -1,0 +1,10 @@
+{
+    "@@locale": "ru",
+    "login": "вход", 
+    "password": "Пароль",
+    "registration": "Регистрация",
+    "logout": "Выход",
+    "date" : "Время",
+    "year" : "Год",
+    
+}

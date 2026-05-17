@@ -41,11 +41,175 @@ class _ExpensesPageState extends State<ExpensesPage> {
     );
 
     if (result is ExpenseEntry) {
-      _controller.addExpense(result);
+      final success = await _controller.addExpense(result);
+
+      if (!mounted) return;
+
+      _showSnackBar(
+        success
+            ? 'Расход добавлен'
+            : _controller.actionErrorMessage ?? 'Не удалось добавить расход',
+      );
     }
   }
 
-  Map<String, List<ExpenseEntry>> _groupExpensesByDate(List<ExpenseEntry> expenses) {
+  Future<void> _openEditExpensePage(ExpenseEntry expense) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddExpensePage(
+          initialEntry: expense,
+        ),
+      ),
+    );
+
+    if (result is ExpenseEntry) {
+      final success = await _controller.updateExpense(result);
+
+      if (!mounted) return;
+
+      _showSnackBar(
+        success
+            ? 'Расход обновлён'
+            : _controller.actionErrorMessage ?? 'Не удалось обновить расход',
+      );
+    }
+  }
+
+  void _openExpenseDetails(ExpenseEntry expense) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) {
+        return Container(
+          margin: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1A1C20),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: Colors.white.withOpacity(0.06),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          expense.title,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        '${expense.amount.toStringAsFixed(0)} ₽',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _detailRow('Категория', _categoryTitle(expense.category)),
+                  _detailRow('Дата', _formatDate(expense.date)),
+                  _detailRow('Описание', _expenseDescription(expense)),
+                  if (expense.distanceKm != null)
+                    _detailRow('Добавлено пробега', '+${expense.distanceKm} км'),
+                  if (expense.odometer != null)
+                    _detailRow('Итоговый пробег', '${expense.odometer} км'),
+                  if (expense.fuelType != null &&
+                      expense.fuelType!.trim().isNotEmpty)
+                    _detailRow('Тип топлива', expense.fuelType!),
+                  if (expense.liters != null)
+                    _detailRow(
+                      'Литры',
+                      '${_formatDouble(expense.liters!)} л',
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _confirmDeleteExpense(ExpenseEntry expense) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF1A1C20),
+          title: const Text(
+            'Удалить расход?',
+            style: TextStyle(color: Colors.white),
+          ),
+          content: Text(
+            expense.title,
+            style: const TextStyle(color: Colors.white70),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text(
+                'Удалить',
+                style: TextStyle(color: Colors.redAccent),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true) return;
+
+    final success = await _controller.deleteExpense(expense);
+
+    if (!mounted) return;
+
+    _showSnackBar(
+      success
+          ? 'Расход удалён'
+          : _controller.actionErrorMessage ?? 'Не удалось удалить расход',
+    );
+
+    if (!success) {
+      await _controller.loadExpenses();
+    }
+  }
+
+  Map<String, List<ExpenseEntry>> _groupExpensesByDate(
+    List<ExpenseEntry> expenses,
+  ) {
     final grouped = <String, List<ExpenseEntry>>{};
 
     for (final expense in expenses) {
@@ -76,6 +240,82 @@ class _ExpensesPageState extends State<ExpensesPage> {
     ];
 
     return months[month];
+  }
+
+  String _formatDate(DateTime date) {
+    return '${date.day} ${_monthName(date.month)} ${date.year}';
+  }
+
+  String _categoryTitle(String category) {
+    switch (category) {
+      case 'fuel':
+        return 'Заправка';
+      case 'service':
+        return 'Техобслуживание';
+      case 'parts':
+        return 'Запчасти';
+      default:
+        return 'Прочее';
+    }
+  }
+
+  String _expenseDescription(ExpenseEntry expense) {
+    final description = expense.description?.trim();
+
+    if (description != null && description.isNotEmpty) {
+      return description;
+    }
+
+    return 'Без описания';
+  }
+
+  String _formatDouble(double value) {
+    if (value % 1 == 0) {
+      return value.toInt().toString();
+    }
+
+    return value.toStringAsFixed(1);
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+      ),
+    );
+  }
+
+  Widget _detailRow(String title, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 130,
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white38,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                height: 1.3,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -213,7 +453,16 @@ class _ExpensesPageState extends State<ExpensesPage> {
                           ),
                         ),
                         ...items.map(
-                          (expense) => ExpenseListItem(entry: expense),
+                          (expense) => ExpenseListItem(
+                            entry: expense,
+                            onTap: () => _openExpenseDetails(expense),
+                            onEditTap: () {
+                              _openEditExpensePage(expense);
+                            },
+                            onDeleteTap: () {
+                              _confirmDeleteExpense(expense);
+                            },
+                          ),
                         ),
                         const SizedBox(height: 8),
                       ],

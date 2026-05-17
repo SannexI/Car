@@ -9,21 +9,27 @@ class VehicleModel extends Vehicle {
     super.photoUrl,
     required super.vin,
     required super.year,
+    required super.photoKey,
   });
 
-  factory VehicleModel.fromMap(Map<String, dynamic> map) {
+  factory VehicleModel.fromJson(Map<String, dynamic> json) {
     return VehicleModel(
-      id: map['id'] as String, 
-      brand: map['brand'] as String, 
-      currentOdometer: map['currentOdometer'] as int, 
-      model: map['model'] as String, 
-      vin: map['vin'] as String, 
-      year: map['year'] as int,
-      photoUrl: map['photoUrl'] as String?,
+      id: json['id'] as String, 
+      brand: json['brand'] as String, 
+      currentOdometer: json['currentOdometer'] as int, 
+      model: json['model'] as String, 
+      vin: json['vin'] as String? ?? '', 
+      year: json['year'] as int? ?? 0,
+      photoUrl: json['photoUrl'] as String?,
+      photoKey: json['photoKey'] as String? ?? 'ford_focus_silver',
     );
   }
 
-  Map<String, dynamic> toMap() {
+  factory VehicleModel.fromMap(Map <String, dynamic> map) {
+    return VehicleModel.fromJson(map);
+  }
+
+  Map<String, dynamic> toJson() {
     return {
       "id":id, 
       'brand': brand,
@@ -32,6 +38,11 @@ class VehicleModel extends Vehicle {
       'vin': vin,
       'currentOdometer': currentOdometer,
       'photoUrl': photoUrl,
+      'photoKey': photoKey,
     };
+  }
+
+  Map<String, dynamic> toMap() {
+    return toJson();
   }
 }

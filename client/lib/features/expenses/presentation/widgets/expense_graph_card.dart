@@ -25,6 +25,29 @@ class _ExpenseGraphCardState extends State<ExpenseGraphCard> {
   Widget build(BuildContext context) {
     final points = _buildPoints(widget.entries);
 
+    final totalAmount = widget.entries.fold<double>(
+      0,
+      (sum, item) => sum + item.amount,
+    );
+
+    final totalLiters = widget.entries.fold<double>(
+      0,
+      (sum, item) => sum + (item.liters ?? 0),
+    );
+
+    final totalDistanceKm = widget.entries.fold<int>(
+      0,
+      (sum, item) => sum + (item.distanceKm ?? 0),
+    );
+
+    final averageConsumption = totalDistanceKm > 0 && totalLiters > 0
+        ? totalLiters / totalDistanceKm * 100
+        : null;
+
+    if (selectedPointIndex != null && selectedPointIndex! >= points.length) {
+      selectedPointIndex = null;
+    }
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -46,9 +69,7 @@ class _ExpenseGraphCardState extends State<ExpenseGraphCard> {
               fontWeight: FontWeight.w600,
             ),
           ),
-
           const SizedBox(height: 12),
-
           if (points.isEmpty)
             const SizedBox(
               height: 220,
@@ -64,16 +85,14 @@ class _ExpenseGraphCardState extends State<ExpenseGraphCard> {
             )
           else
             SizedBox(
-              height: 240,
+              height: 250,
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final chartSize = Size(
-                    constraints.maxWidth,
-                    constraints.maxHeight,
-                  );
-
-                  final chartMetrics = _ChartMetrics(
-                    size: chartSize,
+                  final metrics = _ChartMetrics(
+                    size: Size(
+                      constraints.maxWidth,
+                      constraints.maxHeight,
+                    ),
                     points: points,
                   );
 
@@ -88,9 +107,8 @@ class _ExpenseGraphCardState extends State<ExpenseGraphCard> {
                           ),
                         ),
                       ),
-
                       ...List.generate(points.length, (index) {
-                        final offset = chartMetrics.pointOffset(index);
+                        final offset = metrics.pointOffset(index);
 
                         return Positioned(
                           left: offset.dx - 18,
@@ -135,12 +153,10 @@ class _ExpenseGraphCardState extends State<ExpenseGraphCard> {
                           ),
                         );
                       }),
-
                       if (selectedPointIndex != null)
                         _GraphTooltip(
                           point: points[selectedPointIndex!],
-                          pointOffset:
-                              chartMetrics.pointOffset(selectedPointIndex!),
+                          pointOffset: metrics.pointOffset(selectedPointIndex!),
                           maxWidth: constraints.maxWidth,
                         ),
                     ],
@@ -148,20 +164,34 @@ class _ExpenseGraphCardState extends State<ExpenseGraphCard> {
                 },
               ),
             ),
-
           const SizedBox(height: 10),
-
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
               _InfoChip(
                 label: 'Операций',
                 value: '${widget.entries.length}',
               ),
-              const SizedBox(width: 8),
               _InfoChip(
                 label: 'Сумма',
-                value:
-                    '${widget.entries.fold<double>(0, (sum, item) => sum + item.amount).toStringAsFixed(0)} ₽',
+                value: '${totalAmount.toStringAsFixed(0)} ₽',
+              ),
+              _InfoChip(
+                label: 'Пробег',
+                value: totalDistanceKm <= 0 ? '—' : '$totalDistanceKm км',
+              ),
+              _InfoChip(
+                label: 'Топливо',
+                value: totalLiters <= 0
+                    ? '—'
+                    : '${_formatDouble(totalLiters)} л',
+              ),
+              _InfoChip(
+                label: 'Средний',
+                value: averageConsumption == null
+                    ? '—'
+                    : '${averageConsumption.toStringAsFixed(1)} л/100 км',
               ),
             ],
           ),
@@ -194,6 +224,14 @@ class _ExpenseGraphCardState extends State<ExpenseGraphCard> {
       );
     }).toList();
   }
+
+  static String _formatDouble(double value) {
+    if (value % 1 == 0) {
+      return value.toInt().toString();
+    }
+
+    return value.toStringAsFixed(1);
+  }
 }
 
 class _ExpenseGraphPoint {
@@ -212,58 +250,60 @@ class _ChartMetrics {
   final Size size;
   final List<_ExpenseGraphPoint> points;
 
-  static const double leftAxisWidth = 54;
-  static const double rightPadding = 14;
-  static const double topPadding = 16;
-  static const double bottomAxisHeight = 34;
+  static const double leftPadding = 48;
+  static const double rightPadding = 16;
+  static const double topPadding = 18;
+  static const double bottomPadding = 34;
 
   const _ChartMetrics({
     required this.size,
     required this.points,
   });
 
-  Rect get chartRect {
-    return Rect.fromLTWH(
-      leftAxisWidth,
-      topPadding,
-      size.width - leftAxisWidth - rightPadding,
-      size.height - topPadding - bottomAxisHeight,
-    );
+  double get maxAmount {
+    final rawMax = points.map((point) => point.amount).fold<double>(0, math.max);
+
+    if (rawMax <= 0) {
+      return 1;
+    }
+
+    return _niceMax(rawMax);
   }
 
-  double get maxAmount {
-    final maxValue = points.fold<double>(
-      0,
-      (max, point) => point.amount > max ? point.amount : max,
+  Rect get chartRect {
+    return Rect.fromLTWH(
+      leftPadding,
+      topPadding,
+      math.max(1, size.width - leftPadding - rightPadding),
+      math.max(1, size.height - topPadding - bottomPadding),
     );
-
-    return _niceMax(maxValue);
   }
 
   Offset pointOffset(int index) {
     final rect = chartRect;
-    final point = points[index];
+
+    if (points.isEmpty) {
+      return Offset(rect.left, rect.bottom);
+    }
 
     final x = points.length == 1
-        ? rect.left + rect.width / 2
-        : rect.left + (rect.width / (points.length - 1)) * index;
+        ? rect.left
+        : rect.left + rect.width * index / (points.length - 1);
 
-    final normalizedY = point.amount / maxAmount;
+    final normalizedY = points[index].amount / maxAmount;
     final y = rect.bottom - rect.height * normalizedY;
 
     return Offset(x, y);
   }
 
   static double _niceMax(double value) {
-    if (value <= 0) return 1000;
+    if (value <= 1000) {
+      return 1000;
+    }
 
-    final rough = value * 1.18;
-    final power = math.pow(10, rough.toStringAsFixed(0).length - 1).toDouble();
-    final normalized = rough / power;
+    final rounded = (value / 1000).ceil() * 1000;
 
-    if (normalized <= 2) return 2 * power;
-    if (normalized <= 5) return 5 * power;
-    return 10 * power;
+    return rounded.toDouble();
   }
 }
 
@@ -271,7 +311,7 @@ class _ExpenseGraphPainter extends CustomPainter {
   final List<_ExpenseGraphPoint> points;
   final int? selectedIndex;
 
-  const _ExpenseGraphPainter({
+  _ExpenseGraphPainter({
     required this.points,
     required this.selectedIndex,
   });
@@ -286,19 +326,23 @@ class _ExpenseGraphPainter extends CustomPainter {
     final rect = metrics.chartRect;
     final maxAmount = metrics.maxAmount;
 
-    _drawGridAndAxis(canvas, rect, maxAmount);
-    _drawLine(canvas, metrics);
-    _drawPointHighlights(canvas, metrics);
-  }
-
-  void _drawGridAndAxis(Canvas canvas, Rect rect, double maxAmount) {
     final gridPaint = Paint()
-      ..color = Colors.white.withOpacity(0.08)
+      ..color = Colors.white.withOpacity(0.06)
       ..strokeWidth = 1;
 
     final axisPaint = Paint()
-      ..color = Colors.white.withOpacity(0.22)
+      ..color = Colors.white.withOpacity(0.16)
       ..strokeWidth = 1.2;
+
+    for (var i = 0; i <= 4; i++) {
+      final y = rect.top + rect.height * i / 4;
+
+      canvas.drawLine(
+        Offset(rect.left, y),
+        Offset(rect.right, y),
+        gridPaint,
+      );
+    }
 
     canvas.drawLine(
       Offset(rect.left, rect.top),
@@ -312,60 +356,23 @@ class _ExpenseGraphPainter extends CustomPainter {
       axisPaint,
     );
 
-    final labels = [
-      maxAmount,
-      maxAmount / 2,
-      0,
-    ];
+    _drawYAxisLabels(
+      canvas: canvas,
+      rect: rect,
+      maxAmount: maxAmount,
+    );
 
-    for (int i = 0; i < labels.length; i++) {
-      final value = labels[i];
-      final y = i == 0
-          ? rect.top
-          : i == 1
-              ? rect.top + rect.height / 2
-              : rect.bottom;
+    _drawXAxisLabels(
+      canvas: canvas,
+      rect: rect,
+      metrics: metrics,
+    );
 
-      canvas.drawLine(
-        Offset(rect.left, y),
-        Offset(rect.right, y),
-        gridPaint,
-      );
-
-      _drawText(
-        canvas,
-        '${value.toStringAsFixed(0)}₽',
-        Offset(0, y - 7),
-        color: Colors.white54,
-        fontSize: 10,
-      );
-    }
-
-  }
-
-  void _drawLine(Canvas canvas, _ChartMetrics metrics) {
     if (points.isEmpty) return;
-
-    final rect = metrics.chartRect;
-    final linePaint = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 2.4
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    final fillPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          const Color(0xFF4A4DFF).withOpacity(0.30),
-          Colors.transparent,
-        ],
-      ).createShader(rect);
 
     final path = Path();
 
-    for (int i = 0; i < points.length; i++) {
+    for (var i = 0; i < points.length; i++) {
       final offset = metrics.pointOffset(i);
 
       if (i == 0) {
@@ -380,73 +387,103 @@ class _ExpenseGraphPainter extends CustomPainter {
       ..lineTo(metrics.pointOffset(0).dx, rect.bottom)
       ..close();
 
+    final fillPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          const Color(0xFF4A4DFF).withOpacity(0.24),
+          const Color(0xFF4A4DFF).withOpacity(0),
+        ],
+      ).createShader(rect);
+
     canvas.drawPath(fillPath, fillPaint);
+
+    final linePaint = Paint()
+      ..color = const Color(0xFF4A4DFF)
+      ..strokeWidth = 3
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
     canvas.drawPath(path, linePaint);
 
-    for (int i = 0; i < points.length; i++) {
-      final offset = metrics.pointOffset(i);
+    if (selectedIndex != null && selectedIndex! < points.length) {
+      final offset = metrics.pointOffset(selectedIndex!);
 
-      final isSelected = selectedIndex == i;
+      final selectedPaint = Paint()
+        ..color = Colors.white.withOpacity(0.14)
+        ..strokeWidth = 1;
 
-      canvas.drawCircle(
-        offset,
-        isSelected ? 7 : 5,
-        Paint()..color = const Color(0xFF4A4DFF),
-      );
-
-      canvas.drawCircle(
-        offset,
-        isSelected ? 4 : 3,
-        Paint()..color = Colors.white,
-      );
-
-      _drawText(
-        canvas,
-        '${points[i].day}',
-        Offset(offset.dx - 5, rect.bottom + 10),
-        color: Colors.white54,
-        fontSize: 10,
+      canvas.drawLine(
+        Offset(offset.dx, rect.top),
+        Offset(offset.dx, rect.bottom),
+        selectedPaint,
       );
     }
   }
 
-  void _drawPointHighlights(Canvas canvas, _ChartMetrics metrics) {
-    if (selectedIndex == null) return;
+  void _drawYAxisLabels({
+    required Canvas canvas,
+    required Rect rect,
+    required double maxAmount,
+  }) {
+    final labels = [
+      _AxisLabel(value: maxAmount, y: rect.top),
+      _AxisLabel(value: maxAmount / 2, y: rect.top + rect.height / 2),
+      _AxisLabel(value: 0, y: rect.bottom),
+    ];
 
-    final point = metrics.pointOffset(selectedIndex!);
-    final rect = metrics.chartRect;
+    for (final label in labels) {
+      final textPainter = TextPainter(
+        text: TextSpan(
+          text: '${label.value.toStringAsFixed(0)}₽',
+          style: const TextStyle(
+            color: Colors.white54,
+            fontSize: 10,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
 
-    final verticalPaint = Paint()
-      ..color = const Color(0xFF8EA2FF).withOpacity(0.28)
-      ..strokeWidth = 1;
-
-    canvas.drawLine(
-      Offset(point.dx, rect.top),
-      Offset(point.dx, rect.bottom),
-      verticalPaint,
-    );
+      textPainter.paint(
+        canvas,
+        Offset(
+          0,
+          label.y - textPainter.height / 2,
+        ),
+      );
+    }
   }
 
-  void _drawText(
-    Canvas canvas,
-    String text,
-    Offset offset, {
-    required Color color,
-    required double fontSize,
+  void _drawXAxisLabels({
+    required Canvas canvas,
+    required Rect rect,
+    required _ChartMetrics metrics,
   }) {
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          color: color,
-          fontSize: fontSize,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    for (var i = 0; i < points.length; i++) {
+      final offset = metrics.pointOffset(i);
 
-    textPainter.paint(canvas, offset);
+      final textPainter = TextPainter(
+        text: TextSpan(
+          text: points[i].day.toString(),
+          style: const TextStyle(
+            color: Colors.white54,
+            fontSize: 10,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+
+      textPainter.paint(
+        canvas,
+        Offset(
+          offset.dx - textPainter.width / 2,
+          rect.bottom + 8,
+        ),
+      );
+    }
   }
 
   @override
@@ -454,6 +491,16 @@ class _ExpenseGraphPainter extends CustomPainter {
     return oldDelegate.points != points ||
         oldDelegate.selectedIndex != selectedIndex;
   }
+}
+
+class _AxisLabel {
+  final double value;
+  final double y;
+
+  const _AxisLabel({
+    required this.value,
+    required this.y,
+  });
 }
 
 class _GraphTooltip extends StatelessWidget {
@@ -467,27 +514,47 @@ class _GraphTooltip extends StatelessWidget {
     required this.maxWidth,
   });
 
+  String _entryLabel(ExpenseEntry entry) {
+    final parts = <String>[];
+
+    final description = entry.description?.trim();
+
+    if (description != null && description.isNotEmpty) {
+      parts.add(description);
+    } else {
+      parts.add(entry.title);
+    }
+
+    if (entry.distanceKm != null) {
+      parts.add('+${entry.distanceKm} км');
+    }
+
+    if (entry.liters != null) {
+      parts.add('${entry.liters!.toStringAsFixed(1)} л');
+    }
+
+    return parts.join(' • ');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final tooltipWidth = math.min(260.0, maxWidth - 24);
-    final left = (pointOffset.dx - tooltipWidth / 2)
-        .clamp(8.0, maxWidth - tooltipWidth - 8);
+    final double left = (pointOffset.dx - 105).clamp(0.0, math.max(0, maxWidth - 210));
 
     return Positioned(
       left: left,
-      top: math.max(8, pointOffset.dy - 92),
+      top: math.max(0, pointOffset.dy - 100),
       child: Container(
-        width: tooltipWidth,
+        width: 210,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: const Color(0xFF101010),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: const Color(0xFF4A4DFF).withOpacity(0.45),
+            color: const Color(0xFF4A4DFF).withOpacity(0.55),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.35),
+              color: Colors.black.withOpacity(0.28),
               blurRadius: 18,
               offset: const Offset(0, 8),
             ),
@@ -499,25 +566,21 @@ class _GraphTooltip extends StatelessWidget {
             Text(
               '${point.day} число',
               style: const TextStyle(
-                color: Color(0xFF8EA2FF),
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-
-            const SizedBox(height: 6),
-
-            Text(
-              'Сумма: ${point.amount.toStringAsFixed(0)} ₽',
-              style: const TextStyle(
-                color: Colors.white,
+                color: Color(0xFF9EA8FF),
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
               ),
             ),
-
             const SizedBox(height: 8),
-
+            Text(
+              'Сумма: ${point.amount.toStringAsFixed(0)} ₽',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
             ...point.entries.map((entry) {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 4),
@@ -525,7 +588,7 @@ class _GraphTooltip extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        entry.description ?? entry.title,
+                        _entryLabel(entry),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

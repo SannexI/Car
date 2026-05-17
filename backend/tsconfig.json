@@ -10,6 +10,6 @@
     "forceConsistentCasingInFileNames": true,
     "moduleResolution": "NodeNext"
   },
-  "include": ["src"],
+  "include": ["src", "modules/auth"],
   "exclude": ["node_modules", "dist"]
 }

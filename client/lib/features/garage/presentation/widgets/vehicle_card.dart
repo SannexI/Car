@@ -33,8 +33,8 @@ class VehicleCard extends StatelessWidget {
           builder: (context, constraints) {
             final width = constraints.maxWidth;
 
-            final double cardHeight = width < 450 ? 300 : 360;
-            final double carHeight = width < 450 ? 175 : 220;
+            final double cardHeight = width < 700 ? 400 : 360;
+            final double carHeight = width < 700 ? 300 : 220;
             final double titleFontSize = width < 450 ? 25 : 30;
             final double arrowSize = width < 450 ? 38 : 48;
             final double arrowIconSize = width < 450 ? 28 : 34;

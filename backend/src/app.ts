@@ -2,6 +2,8 @@ import express, {Request, Response} from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { authRoutes } from './modules/auth/auth.routers';
+import { vehiclesRoutes } from './modules/vehicles/vehicles.routes';
+import { expensesRoutes } from './modules/expenses/expenses.routes';
 
 dotenv.config();
 export const app = express();
@@ -21,4 +23,6 @@ app.get('/', (_req: Request, res: Response) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/vehicles', vehiclesRoutes);
+app.use('/api/expenses', expensesRoutes);
 

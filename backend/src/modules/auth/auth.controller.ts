@@ -1,7 +1,7 @@
 import { RequestHandler, Response } from 'express';
 import { authService } from './auth.service';
 import { AppError } from '../../shared/errors/app-error';
-import { AuthenticatedRequest } from '../../shared/types/auth.types';
+import { getAuthUser } from '../../shared/middlewares/auth.middleware';
 
 import { RegisterRequestDto } from './dto/register.dto';
 
@@ -31,7 +31,7 @@ function handleControllerError(error: unknown, res: Response): void {
 const register: RequestHandler = async (req, res): Promise<void> => {
   try {
     const result = await authService.register(
-      (req.body ?? {}) as RegisterRequestDto
+      (req.body ?? {}) as RegisterRequestDto,
     );
 
     res.status(201).json(result);
@@ -43,7 +43,7 @@ const register: RequestHandler = async (req, res): Promise<void> => {
 const login: RequestHandler = async (req, res): Promise<void> => {
   try {
     const result = await authService.login(
-      (req.body ?? {}) as LoginRequestDto
+      (req.body ?? {}) as LoginRequestDto,
     );
 
     res.status(200).json(result);
@@ -54,16 +54,9 @@ const login: RequestHandler = async (req, res): Promise<void> => {
 
 const me: RequestHandler = async (req, res): Promise<void> => {
   try {
-    const authReq = req as AuthenticatedRequest;
+    const user = getAuthUser(req);
 
-    if (!authReq.user) {
-      res.status(401).json({
-        message: 'Unauthorized',
-      });
-      return;
-    }
-
-    const result = await authService.me(authReq.user.id);
+    const result = await authService.me(user.id);
 
     res.status(200).json(result);
   } catch (error) {
@@ -73,18 +66,11 @@ const me: RequestHandler = async (req, res): Promise<void> => {
 
 const updateMe: RequestHandler = async (req, res): Promise<void> => {
   try {
-    const authReq = req as AuthenticatedRequest;
-
-    if (!authReq.user) {
-      res.status(401).json({
-        message: 'Unauthorized',
-      });
-      return;
-    }
+    const user = getAuthUser(req);
 
     const result = await authService.updateMe(
-      authReq.user.id,
-      (req.body ?? {}) as UpdateMeRequestDto
+      user.id,
+      (req.body ?? {}) as UpdateMeRequestDto,
     );
 
     res.status(200).json(result);
@@ -95,18 +81,11 @@ const updateMe: RequestHandler = async (req, res): Promise<void> => {
 
 const changePassword: RequestHandler = async (req, res): Promise<void> => {
   try {
-    const authReq = req as AuthenticatedRequest;
-
-    if (!authReq.user) {
-      res.status(401).json({
-        message: 'Unauthorized',
-      });
-      return;
-    }
+    const user = getAuthUser(req);
 
     const result = await authService.changePassword(
-      authReq.user.id,
-      (req.body ?? {}) as ChangePasswordRequestDto
+      user.id,
+      (req.body ?? {}) as ChangePasswordRequestDto,
     );
 
     res.status(200).json(result);
@@ -118,7 +97,7 @@ const changePassword: RequestHandler = async (req, res): Promise<void> => {
 const forgotPassword: RequestHandler = async (req, res): Promise<void> => {
   try {
     const result = await authService.forgotPassword(
-      (req.body ?? {}) as ForgotPasswordRequestDto
+      (req.body ?? {}) as ForgotPasswordRequestDto,
     );
 
     res.status(200).json(result);
@@ -130,7 +109,7 @@ const forgotPassword: RequestHandler = async (req, res): Promise<void> => {
 const resetPassword: RequestHandler = async (req, res): Promise<void> => {
   try {
     const result = await authService.resetPassword(
-      (req.body ?? {}) as ResetPasswordRequestDto
+      (req.body ?? {}) as ResetPasswordRequestDto,
     );
 
     res.status(200).json(result);

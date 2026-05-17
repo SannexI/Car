@@ -26,6 +26,10 @@ import {
 
 import { PublicUserDto } from './dto/common.dto';
 
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const usernameRegex = /^[a-zA-Z0-9_]{3,20}$/;
+const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+
 const publicUserSelect = {
   id: true,
   email: true,
@@ -46,6 +50,50 @@ type PublicUserFromDb = {
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
+}
+
+function validateEmail(email: string): void {
+  if (email.length > 30 || !emailRegex.test(email)) {
+    throw new AppError(400, 'Email has invalid format');
+  }
+}
+
+function validateUsername(username: string): void {
+  if (!usernameRegex.test(username)) {
+    throw new AppError(
+      400,
+      'Username must be 3-20 characters and contain only letters, numbers and underscore'
+    );
+  }
+}
+
+function validatePassword(password: string, fieldName = 'Password'): void {
+  if (!passwordRegex.test(password)) {
+    throw new AppError(
+      400,
+      `${fieldName} must be at least 8 characters and contain uppercase letter, lowercase letter, number and special character`
+    );
+  }
+}
+
+function validateAvatarUrl(avatarUrl: unknown): void {
+  if (avatarUrl === undefined || avatarUrl === null) {
+    return;
+  }
+
+  if (typeof avatarUrl !== 'string' || avatarUrl.trim().length === 0) {
+    throw new AppError(400, 'Avatar URL has invalid format');
+  }
+
+  try {
+    const url = new URL(avatarUrl);
+
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      throw new Error();
+    }
+  } catch {
+    throw new AppError(400, 'Avatar URL has invalid format');
+  }
 }
 
 function toPublicUserDto(user: PublicUserFromDb): PublicUserDto {
@@ -108,9 +156,9 @@ export const authService = {
     const username = input.username.trim();
     const password = input.password;
 
-    if (password.length < 6) {
-      throw new AppError(400, 'Password must be at least 6 characters');
-    }
+    validateEmail(email);
+    validateUsername(username);
+    validatePassword(password);
 
     const existingUser = await prisma.user.findFirst({
       where: {
@@ -148,12 +196,15 @@ export const authService = {
       throw new AppError(400, 'Email and password are required');
     }
 
-    const email = input.email.trim().toLowerCase();
+    const identifier = input.email.trim();
     const password = input.password;
 
-    const user = await prisma.user.findUnique({
+    const user = await prisma.user.findFirst({
       where: {
-        email,
+        OR: [
+          {email: identifier.toLowerCase()},
+          {username: identifier},
+        ],
       },
     });
 
@@ -196,14 +247,20 @@ export const authService = {
     userId: string,
     input: UpdateMeRequestDto
   ): Promise<UpdateMeResponseDto> {
-    const username = input.username?.trim();
-    const avatarUrl = input.avatarUrl;
+    const data: {
+      username?: string;
+      avatarUrl?: string | null;
+    } = {};
 
-    if (!username && avatarUrl === undefined) {
-      throw new AppError(400, 'Nothing to update');
-    }
+    if (input.username !== undefined) {
+      if (!isNonEmptyString(input.username)) {
+        throw new AppError(400, 'Username cannot be empty');
+      }
 
-    if (username) {
+      const username = input.username.trim();
+
+      validateUsername(username);
+
       const existingUser = await prisma.user.findFirst({
         where: {
           username,
@@ -216,16 +273,26 @@ export const authService = {
       if (existingUser) {
         throw new AppError(409, 'Username already exists');
       }
+
+      data.username = username;
+    }
+
+    if (input.avatarUrl !== undefined) {
+      validateAvatarUrl(input.avatarUrl);
+
+      data.avatarUrl =
+        input.avatarUrl === null ? null : input.avatarUrl.trim();
+    }
+
+    if (Object.keys(data).length === 0) {
+      throw new AppError(400, 'Nothing to update');
     }
 
     const user = await prisma.user.update({
       where: {
         id: userId,
       },
-      data: {
-        ...(username ? { username } : {}),
-        ...(avatarUrl !== undefined ? { avatarUrl } : {}),
-      },
+      data,
       select: publicUserSelect,
     });
 
@@ -248,8 +315,13 @@ export const authService = {
     const currentPassword = input.currentPassword;
     const newPassword = input.newPassword;
 
-    if (newPassword.length < 6) {
-      throw new AppError(400, 'New password must be at least 6 characters');
+    validatePassword(newPassword, 'New password');
+
+    if (currentPassword === newPassword) {
+      throw new AppError(
+        400,
+        'New password must be different from current password'
+      );
     }
 
     const user = await prisma.user.findUnique({
@@ -297,6 +369,8 @@ export const authService = {
     }
 
     const email = input.email.trim().toLowerCase();
+
+    validateEmail(email);
 
     const user = await prisma.user.findUnique({
       where: {
@@ -351,9 +425,7 @@ export const authService = {
     const token = input.token;
     const newPassword = input.newPassword;
 
-    if (newPassword.length < 6) {
-      throw new AppError(400, 'New password must be at least 6 characters');
-    }
+    validatePassword(newPassword, 'New password');
 
     const resetPasswordTokenHash = hashToken(token);
 

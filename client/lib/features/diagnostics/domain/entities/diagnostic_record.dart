@@ -25,7 +25,7 @@ class DiagnosticRecord {
     this.attachments = const [],
   });
 
-  DiagnosticRecord copyWith({
+  DiagnosticRecord copyWith({ //Копируем сущности (энтити с записи)
     String? id,
     String? title,
     String? description,
@@ -37,7 +37,7 @@ class DiagnosticRecord {
     String? errorCode,
     List<DiagnosticAttachment>? attachments,
   }) {
-    return DiagnosticRecord(
+    return DiagnosticRecord( //Возвращаем их
       id: id ?? this.id,
       title: title ?? this.title,
       description: description ?? this.description,

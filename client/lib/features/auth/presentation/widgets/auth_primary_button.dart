@@ -57,12 +57,12 @@ class AuthPrimaryButton extends StatelessWidget {
                   ),
                 )
               : Text(
-                  text,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.4,
+                text,
+                style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.4,
             ),
           ),
         ),

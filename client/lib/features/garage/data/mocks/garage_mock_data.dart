@@ -1,3 +1,4 @@
+/*
 import '../models/garage_summary_model.dart';
 import '../models/vehicle_model.dart';
 
@@ -18,3 +19,4 @@ const mockGarageSummary = GarageSummaryModel(
   plannedServiceTitle: 'Запланированное ТО',
   plannedServiceSubtitle: 'Через 1000 км или 15 дней',
 );
+*/
