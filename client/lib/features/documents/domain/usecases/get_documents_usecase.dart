@@ -6,7 +6,13 @@ class GetDocumentsUseCase {
 
   GetDocumentsUseCase(this.repository);
 
-  Future<List<DocumentItem>> call() {
-    return repository.getDocument();
+  Future<List<DocumentItem>> call({
+    String? vehicleId,
+    String? type,
+  }) {
+    return repository.getDocuments(
+      vehicleId: vehicleId,
+      type: type,
+    );
   }
 }

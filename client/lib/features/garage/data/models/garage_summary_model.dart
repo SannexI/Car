@@ -11,11 +11,13 @@ class GarageSummaryModel extends GarageSummary {
 
   factory GarageSummaryModel.fromMap(Map<String, dynamic> map) {
     return GarageSummaryModel(
-      vehicleId: map['vehicleId'] as String,
-      monthlyExpenses: (map['monthlyExpenses'] as num).toDouble(),
-      monthlyExpensesLabel: map['monthlyExpensesLabel'] as String,
-      plannedServiceTitle: map['plannedServiceTitle'] as String,
-      plannedServiceSubtitle: map['plannedServiceSubtitle'] as String,
+      vehicleId: map['vehicleId'] as String? ?? '',
+      monthlyExpenses: _toDouble(map['monthlyExpenses']),
+      monthlyExpensesLabel: map['monthlyExpensesLabel'] as String? ?? 'Нет данных',
+      plannedServiceTitle:
+          map['plannedServiceTitle'] as String? ?? 'ТО не запланировано',
+      plannedServiceSubtitle: map['plannedServiceSubtitle'] as String? ??
+          'Добавьте сервисное событие позже',
     );
   }
 
@@ -27,5 +29,15 @@ class GarageSummaryModel extends GarageSummary {
       'plannedServiceTitle': plannedServiceTitle,
       'plannedServiceSubtitle': plannedServiceSubtitle,
     };
+  }
+
+  static double _toDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+
+    if (value is String) {
+      return double.tryParse(value.replaceAll(',', '.')) ?? 0;
+    }
+
+    return 0;
   }
 }

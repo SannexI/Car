@@ -30,10 +30,30 @@ class CalendarEventList extends StatelessWidget {
     }
   }
 
+  bool _isCustomType(String type) {
+    final normalized = type.toLowerCase().trim();
+
+    return normalized == 'custom' ||
+        normalized == 'custom_service' ||
+        normalized == 'custom_document' ||
+        normalized == 'custom_label' ||
+        normalized == 'label' ||
+        normalized == 'my' ||
+        normalized == 'personal';
+  }
+
   String _typeLabel(String type) {
     final normalized = type.toLowerCase().trim();
 
-    if (normalized == 'custom' || normalized == 'label' || normalized == 'my') {
+    if (normalized == 'custom_service') {
+      return 'ТО';
+    }
+
+    if (normalized == 'custom_document') {
+      return 'Документы';
+    }
+
+    if (_isCustomType(normalized)) {
       return 'Моя метка';
     }
 
@@ -49,6 +69,10 @@ class CalendarEventList extends StatelessWidget {
         normalized == 'то' ||
         normalized == 'service_event') {
       return 'ТО';
+    }
+
+    if (normalized == 'diagnostic' || normalized == 'diagnostics') {
+      return 'Диагностика';
     }
 
     return type;
@@ -69,6 +93,7 @@ class CalendarEventList extends StatelessWidget {
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final event = events[index];
+        final canEdit = _isCustomType(event.type);
 
         return InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -94,9 +119,7 @@ class CalendarEventList extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                 ),
-
                 const SizedBox(width: 12),
-
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,7 +132,6 @@ class CalendarEventList extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-
                       if (event.description.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(
@@ -120,9 +142,7 @@ class CalendarEventList extends StatelessWidget {
                           ),
                         ),
                       ],
-
                       const SizedBox(height: 6),
-
                       Text(
                         _typeLabel(event.type),
                         style: const TextStyle(
@@ -133,13 +153,11 @@ class CalendarEventList extends StatelessWidget {
                     ],
                   ),
                 ),
-
                 const SizedBox(width: 8),
-
-                const Icon(
-                  Icons.edit_outlined,
+                Icon(
+                  canEdit ? Icons.edit_outlined : Icons.chevron_right_rounded,
                   color: Colors.white38,
-                  size: 18,
+                  size: canEdit ? 18 : 20,
                 ),
               ],
             ),

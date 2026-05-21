@@ -65,6 +65,7 @@ class GarageSummaryCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
@@ -98,33 +99,26 @@ class GarageSummaryCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            subtitle ?? '',
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.72),
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.only(left: 36),
+            child: Text(
+              subtitle ?? '',
+              textAlign: TextAlign.left,
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.72),
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                height: 1.25,
+              ),
             ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _smallActionButton(
-                  text: 'Редактировать',
-                  onTap: onEditTap,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _smallActionButton(
-                  text: 'Открыть',
-                  onTap: onOpenTap,
-                  filled: true,
-                ),
-              ),
-            ],
+          const SizedBox(height: 14),
+          _smallActionButton(
+            text: 'Открыть',
+            onTap: onOpenTap,
+            filled: true,
+            fullWidth: true,
           ),
         ],
       ),
@@ -230,25 +224,29 @@ class GarageSummaryCard extends StatelessWidget {
     required String text,
     VoidCallback? onTap,
     bool filled = false,
+    bool fullWidth = false,
   }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
-      child: Container(
-        height: 32,
-        decoration: BoxDecoration(
-          color: filled
-              ? const Color(0xFF1D2248)
-              : const Color(0xFF26282C),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          text,
-          style: TextStyle(
-            color: Colors.white.withOpacity(0.94),
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
+    return SizedBox(
+      width: fullWidth ? double.infinity : null,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          height: 34,
+          decoration: BoxDecoration(
+            color: filled
+                ? const Color(0xFF1D2248)
+                : const Color(0xFF26282C),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            text,
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.94),
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ),

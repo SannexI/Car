@@ -1,7 +1,9 @@
 class GarageSummary {
   final String vehicleId;
+
   final double monthlyExpenses;
   final String monthlyExpensesLabel;
+
   final String plannedServiceTitle;
   final String plannedServiceSubtitle;
 

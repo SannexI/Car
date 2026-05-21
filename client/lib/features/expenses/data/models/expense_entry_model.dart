@@ -23,7 +23,9 @@ class ExpenseEntryModel extends ExpenseEntry {
       amount: _toDouble(json['amount']),
       category: _expenseCategoryFromBackend(json['category'] as String?),
       title: json['title'] as String? ?? 'Расход',
-      date: rawDate is String ? DateTime.parse(rawDate).toLocal() : DateTime.now(),
+      date: rawDate is String
+          ? DateTime.parse(rawDate).toLocal()
+          : DateTime.now(),
       description: rawDescription as String?,
       odometer: _toIntOrNull(json['odometer']),
       liters: _toDoubleOrNull(json['liters']),
@@ -39,7 +41,7 @@ class ExpenseEntryModel extends ExpenseEntry {
   Map<String, dynamic> toCreateJson({
     required String vehicleId,
   }) {
-    return {
+    final json = <String, dynamic>{
       'vehicleId': vehicleId,
       'title': title,
       'category': _expenseCategoryToBackend(category),
@@ -47,36 +49,74 @@ class ExpenseEntryModel extends ExpenseEntry {
       'currency': 'RUB',
       'expenseDate': date.toUtc().toIso8601String(),
       'note': description,
-      'liters': liters,
-      'fuelType': fuelType,
-      'distanceKm':distanceKm,
     };
+
+    if (distanceKm != null) {
+      json['distanceKm'] = distanceKm;
+    }
+
+    if (distanceKm == null && odometer != null) {
+      json['odometer'] = odometer;
+    }
+
+    if (liters != null) {
+      json['liters'] = liters;
+    }
+
+    if (fuelType != null && fuelType!.trim().isNotEmpty) {
+      json['fuelType'] = fuelType;
+    }
+
+    return json;
   }
 
   Map<String, dynamic> toUpdateJson() {
-    return {
+    final json = <String, dynamic>{
       'title': title,
       'category': _expenseCategoryToBackend(category),
       'amount': amount,
       'currency': 'RUB',
       'expenseDate': date.toUtc().toIso8601String(),
       'note': description,
-      'distanceKm':distanceKm,
-      'liters': liters,
-      'fuelType': fuelType,
     };
+
+    if (distanceKm != null) {
+      json['distanceKm'] = distanceKm;
+    }
+
+    if (distanceKm == null && odometer != null) {
+      json['odometer'] = odometer;
+    }
+
+    if (liters != null) {
+      json['liters'] = liters;
+    }
+
+    if (fuelType != null && fuelType!.trim().isNotEmpty) {
+      json['fuelType'] = fuelType;
+    }
+
+    return json;
   }
 
   static double _toDouble(dynamic value) {
     if (value is num) return value.toDouble();
-    if (value is String) return double.tryParse(value.replaceAll(',', '.')) ?? 0;
+
+    if (value is String) {
+      return double.tryParse(value.replaceAll(',', '.')) ?? 0;
+    }
+
     return 0;
   }
 
   static double? _toDoubleOrNull(dynamic value) {
     if (value == null) return null;
     if (value is num) return value.toDouble();
-    if (value is String) return double.tryParse(value.replaceAll(',', '.'));
+
+    if (value is String) {
+      return double.tryParse(value.replaceAll(',', '.'));
+    }
+
     return null;
   }
 
@@ -85,6 +125,7 @@ class ExpenseEntryModel extends ExpenseEntry {
     if (value is int) return value;
     if (value is num) return value.toInt();
     if (value is String) return int.tryParse(value);
+
     return null;
   }
 
@@ -114,13 +155,9 @@ class ExpenseEntryModel extends ExpenseEntry {
       case 'OTHER':
         return 'other';
       case 'WASH':
-        return 'other';
       case 'PARKING':
-        return 'other';
       case 'INSURANCE':
-        return 'other';
       case 'TAX':
-        return 'other';
       case 'TUNING':
         return 'other';
       default:

@@ -1,7 +1,9 @@
-import { Request, RequestHandler, Response } from 'express';
+import { RequestHandler, Response } from 'express';
+
 import { AppError } from '../../shared/errors/app-error';
 import { getAuthUser } from '../../shared/middlewares/auth.middleware';
 import { getRequiredParam } from '../../shared/http/get-required-param';
+
 import { expensesService } from './expenses.service';
 import { CreateExpenseDto, UpdateExpenseDto } from './dto/expense.dto';
 
@@ -48,6 +50,20 @@ const getSummary: RequestHandler = async (req, res): Promise<void> => {
 
     res.status(200).json({
       summary,
+    });
+  } catch (error) {
+    handleControllerError(error, res);
+  }
+};
+
+const getMeta: RequestHandler = async (req, res): Promise<void> => {
+  try {
+    const user = getAuthUser(req);
+
+    const meta = await expensesService.getMeta(user.id);
+
+    res.status(200).json({
+      meta,
     });
   } catch (error) {
     handleControllerError(error, res);
@@ -122,6 +138,7 @@ const deleteExpense: RequestHandler = async (req, res): Promise<void> => {
 export const expensesController = {
   getExpenses,
   getSummary,
+  getMeta,
   getExpenseById,
   createExpense,
   updateExpense,

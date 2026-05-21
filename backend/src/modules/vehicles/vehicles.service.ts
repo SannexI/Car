@@ -5,53 +5,26 @@ import {
   CreateVehicleRequestDto,
   DeleteVehicleResponseDto,
   UpdateVehicleRequestDto,
-  VehicleResponseDto,
+  VehiclePhotoOptionsResponseDto,
   VehicleSingleResponseDto,
   VehiclesListResponseDto,
-  VehiclePhotoOptionsResponseDto,
 } from './dto/vehicle.dto';
 
 import {
-  VEHICLE_PHOTO_OPTIONS,
-  getDefaultVehiclePhotoKey,
-  isVehiclePhotoKey,
-} from './vehicle-photo-options';
+  vehicleSelect,
+  toVehicleDto,
+} from './mapper/vehicle.mapper';
 
-const vehicleSelect = {
-  id: true,
-  brand: true,
-  model: true,
-  year: true,
-  vin: true,
-  licensePlate: true,
-  fuelType: true,
-  currentOdometer: true,
-  photoKey: true,
-  photoUrl: true,
-  isPrimary: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
+import {
+  normalizeOptionalVehicleString,
+  normalizeVehiclePhotoKey,
+  validateOptionalVehicleBoolean,
+  validateRequiredVehicleString,
+  validateVehicleOdometer,
+  validateVehicleYear,
+} from './validator/vehicle.validators';
 
-type VehicleFromDb = {
-  id: string;
-  brand: string;
-  model: string;
-  year: number;
-
-  vin: string | null;
-  licensePlate: string | null;
-  fuelType: string | null;
-  currentOdometer: number;
-
-  photoKey: string;
-  photoUrl: string | null;
-
-  isPrimary: boolean;
-
-  createdAt: Date;
-  updatedAt: Date;
-};
+import { VEHICLE_PHOTO_OPTIONS } from './vehicle-photo-options';
 
 type VehicleUpdateData = {
   brand?: string;
@@ -68,91 +41,6 @@ type VehicleUpdateData = {
 
   isPrimary?: boolean;
 };
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
-}
-
-function toVehicleDto(vehicle: VehicleFromDb): VehicleResponseDto {
-  return {
-    id: vehicle.id,
-    brand: vehicle.brand,
-    model: vehicle.model,
-    year: vehicle.year,
-
-    vin: vehicle.vin,
-    licensePlate: vehicle.licensePlate,
-    fuelType: vehicle.fuelType,
-    currentOdometer: vehicle.currentOdometer,
-
-    photoKey: vehicle.photoKey,
-    photoUrl: vehicle.photoUrl,
-
-    isPrimary: vehicle.isPrimary,
-
-    createdAt: vehicle.createdAt.toISOString(),
-    updatedAt: vehicle.updatedAt.toISOString(),
-  };
-}
-
-function validateYear(year: unknown): number {
-  if (typeof year !== 'number' || !Number.isInteger(year)) {
-    throw new AppError(400, 'Vehicle year must be an integer');
-  }
-
-  const maxYear = new Date().getFullYear() + 1;
-
-  if (year < 1900 || year > maxYear) {
-    throw new AppError(
-      400,
-      `Vehicle year must be between 1900 and ${maxYear}`
-    );
-  }
-
-  return year;
-}
-
-function validateOdometer(value: unknown): number {
-  if (value === undefined || value === null) {
-    return 0;
-  }
-
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
-    throw new AppError(400, 'Current odometer must be a positive integer');
-  }
-
-  return value;
-}
-
-function normalizeOptionalString(value: unknown): string | null | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  if (value === null) {
-    return null;
-  }
-
-  if (typeof value !== 'string') {
-    throw new AppError(400, 'Invalid string value');
-  }
-
-  const trimmed = value.trim();
-
-  return trimmed.length > 0 ? trimmed : null;
-}
-
-function normalizePhotoKey(value: unknown): string {
-  if (value === undefined || value === null || value === '') {
-    return getDefaultVehiclePhotoKey();
-  }
-
-  if (!isVehiclePhotoKey(value)) {
-    throw new AppError(400, 'Invalid vehicle photo key');
-  }
-
-  return value;
-}
 
 export const vehiclesService = {
   getPhotoOptions(): VehiclePhotoOptionsResponseDto {
@@ -182,7 +70,7 @@ export const vehiclesService = {
 
   async getVehicleById(
     userId: string,
-    vehicleId: string
+    vehicleId: string,
   ): Promise<VehicleSingleResponseDto> {
     const vehicle = await prisma.vehicle.findFirst({
       where: {
@@ -203,22 +91,30 @@ export const vehiclesService = {
 
   async createVehicle(
     userId: string,
-    input: CreateVehicleRequestDto
+    input: CreateVehicleRequestDto,
   ): Promise<VehicleSingleResponseDto> {
-    if (!isNonEmptyString(input.brand) || !isNonEmptyString(input.model)) {
-      throw new AppError(400, 'Brand and model are required');
-    }
+    const brand = validateRequiredVehicleString(input.brand, 'Brand');
+    const model = validateRequiredVehicleString(input.model, 'Model');
+    const year = validateVehicleYear(input.year);
+    const currentOdometer = validateVehicleOdometer(input.currentOdometer);
 
-    const brand = input.brand.trim();
-    const model = input.model.trim();
-    const year = validateYear(input.year);
-    const currentOdometer = validateOdometer(input.currentOdometer);
+    const vin = normalizeOptionalVehicleString(input.vin, 'VIN');
+    const licensePlate = normalizeOptionalVehicleString(
+      input.licensePlate,
+      'License plate',
+    );
+    const fuelType = normalizeOptionalVehicleString(
+      input.fuelType,
+      'Fuel type',
+    );
+    const photoUrl = normalizeOptionalVehicleString(
+      input.photoUrl,
+      'Photo URL',
+    );
+    const photoKey = normalizeVehiclePhotoKey(input.photoKey);
 
-    const vin = normalizeOptionalString(input.vin);
-    const licensePlate = normalizeOptionalString(input.licensePlate);
-    const fuelType = normalizeOptionalString(input.fuelType);
-    const photoUrl = normalizeOptionalString(input.photoUrl);
-    const photoKey = normalizePhotoKey(input.photoKey);
+    const isPrimary =
+      validateOptionalVehicleBoolean(input.isPrimary, 'isPrimary') ?? false;
 
     const vehicle = await prisma.vehicle.create({
       data: {
@@ -232,7 +128,7 @@ export const vehiclesService = {
         fuelType,
         photoKey,
         photoUrl,
-        isPrimary: input.isPrimary ?? false,
+        isPrimary,
       },
       select: vehicleSelect,
     });
@@ -245,12 +141,15 @@ export const vehiclesService = {
   async updateVehicle(
     userId: string,
     vehicleId: string,
-    input: UpdateVehicleRequestDto
+    input: UpdateVehicleRequestDto,
   ): Promise<VehicleSingleResponseDto> {
     const existingVehicle = await prisma.vehicle.findFirst({
       where: {
         id: vehicleId,
         userId,
+      },
+      select: {
+        id: true,
       },
     });
 
@@ -261,51 +160,55 @@ export const vehiclesService = {
     const data: VehicleUpdateData = {};
 
     if (input.brand !== undefined) {
-      if (!isNonEmptyString(input.brand)) {
-        throw new AppError(400, 'Brand cannot be empty');
-      }
-
-      data.brand = input.brand.trim();
+      data.brand = validateRequiredVehicleString(input.brand, 'Brand');
     }
 
     if (input.model !== undefined) {
-      if (!isNonEmptyString(input.model)) {
-        throw new AppError(400, 'Model cannot be empty');
-      }
-
-      data.model = input.model.trim();
+      data.model = validateRequiredVehicleString(input.model, 'Model');
     }
 
     if (input.year !== undefined) {
-      data.year = validateYear(input.year);
+      data.year = validateVehicleYear(input.year);
     }
 
     if (input.currentOdometer !== undefined) {
-      data.currentOdometer = validateOdometer(input.currentOdometer);
+      data.currentOdometer = validateVehicleOdometer(input.currentOdometer);
     }
 
     if (input.vin !== undefined) {
-      data.vin = normalizeOptionalString(input.vin);
+      data.vin = normalizeOptionalVehicleString(input.vin, 'VIN');
     }
 
     if (input.licensePlate !== undefined) {
-      data.licensePlate = normalizeOptionalString(input.licensePlate);
+      data.licensePlate = normalizeOptionalVehicleString(
+        input.licensePlate,
+        'License plate',
+      );
     }
 
     if (input.fuelType !== undefined) {
-      data.fuelType = normalizeOptionalString(input.fuelType);
+      data.fuelType = normalizeOptionalVehicleString(
+        input.fuelType,
+        'Fuel type',
+      );
     }
 
     if (input.photoUrl !== undefined) {
-      data.photoUrl = normalizeOptionalString(input.photoUrl);
+      data.photoUrl = normalizeOptionalVehicleString(
+        input.photoUrl,
+        'Photo URL',
+      );
     }
 
     if (input.photoKey !== undefined) {
-      data.photoKey = normalizePhotoKey(input.photoKey);
+      data.photoKey = normalizeVehiclePhotoKey(input.photoKey);
     }
 
     if (input.isPrimary !== undefined) {
-      data.isPrimary = input.isPrimary;
+      data.isPrimary = validateOptionalVehicleBoolean(
+        input.isPrimary,
+        'isPrimary',
+      );
     }
 
     if (Object.keys(data).length === 0) {
@@ -327,12 +230,15 @@ export const vehiclesService = {
 
   async deleteVehicle(
     userId: string,
-    vehicleId: string
+    vehicleId: string,
   ): Promise<DeleteVehicleResponseDto> {
     const existingVehicle = await prisma.vehicle.findFirst({
       where: {
         id: vehicleId,
         userId,
+      },
+      select: {
+        id: true,
       },
     });
 

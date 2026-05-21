@@ -14,14 +14,22 @@ class DocumentCard extends StatelessWidget {
 
   IconData _resolveIcon() {
     switch (document.type) {
-      case 'insurance':
-        return Icons.shield_outlined;
-      case 'pts':
+      case 'REGISTRATION_CERTIFICATE':
+        return Icons.credit_card_outlined;
+      case 'VEHICLE_PASSPORT':
         return Icons.description_outlined;
-      case 'license':
+      case 'OSAGO':
+        return Icons.shield_outlined;
+      case 'CASCO':
+        return Icons.verified_user_outlined;
+      case 'DRIVER_LICENSE':
         return Icons.badge_outlined;
-      case 'service':
-        return Icons.car_repair_outlined;
+      case 'POWER_OF_ATTORNEY':
+        return Icons.assignment_ind_outlined;
+      case 'PURCHASE_CONTRACT':
+        return Icons.receipt_long_outlined;
+      case 'LEASE_AGREEMENT':
+        return Icons.car_rental_outlined;
       default:
         return Icons.insert_drive_file_outlined;
     }
@@ -29,28 +37,65 @@ class DocumentCard extends StatelessWidget {
 
   String _typeLabel() {
     switch (document.type) {
-      case 'insurance':
-        return 'Страховка';
-      case 'pts':
+      case 'REGISTRATION_CERTIFICATE':
+        return 'СТС';
+      case 'VEHICLE_PASSPORT':
         return 'ПТС';
-      case 'license':
-        return 'Права';
-      case 'service':
-        return 'Сервис';
+      case 'OSAGO':
+        return 'ОСАГО';
+      case 'CASCO':
+        return 'КАСКО';
+      case 'DRIVER_LICENSE':
+        return 'Водительское удостоверение';
+      case 'POWER_OF_ATTORNEY':
+        return 'Доверенность';
+      case 'PURCHASE_CONTRACT':
+        return 'Договор купли-продажи';
+      case 'LEASE_AGREEMENT':
+        return 'Лизинг / аренда';
       default:
-        return 'Документ';
+        return 'Прочее';
     }
   }
 
   String _formatDate(DateTime? date) {
-    if (date == null) return 'Срок действия не указан';
+    if (date == null) return 'Не указано';
 
-    return 'До ${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year.toString();
+
+    return '$day.$month.$year';
+  }
+
+  Color _dateColor(DateTime? date) {
+    if (date == null) {
+      return Colors.white70;
+    }
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final diff = date.difference(today).inDays;
+
+    if (diff < 0) {
+      return const Color(0xFFFF5252);
+    }
+
+    if (diff <= 30) {
+      return const Color(0xFFFFC107);
+    }
+
+    return Colors.white70;
+  }
+
+  bool _hasText(String? value) {
+    return value != null && value.trim().isNotEmpty;
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasFile = document.fileUrl != null && document.fileUrl!.trim().isNotEmpty;
+    final hasFile =
+        document.fileUrl != null && document.fileUrl!.trim().isNotEmpty;
 
     return InkWell(
       borderRadius: BorderRadius.circular(14),
@@ -83,9 +128,7 @@ class DocumentCard extends StatelessWidget {
                     size: 26,
                   ),
                 ),
-
                 const SizedBox(width: 12),
-
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,44 +152,42 @@ class DocumentCard extends StatelessWidget {
                     ],
                   ),
                 ),
-
                 const Icon(
                   Icons.chevron_right,
                   color: Colors.white54,
                 ),
               ],
             ),
-
-            const SizedBox(height: 10),
-
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                document.description,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 13,
-                  height: 1.25,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-
             const SizedBox(height: 12),
-
+            if (_hasText(document.series) || _hasText(document.number))
+              _infoRow(
+                'Серия / номер',
+                [
+                  if (_hasText(document.series)) document.series!.trim(),
+                  if (_hasText(document.number)) document.number!.trim(),
+                ].join(' '),
+              ),
+            if (document.issuedAt != null)
+              _infoRow('Дата выдачи', _formatDate(document.issuedAt)),
+            if (_hasText(document.issuedBy))
+              _infoRow('Кем выдан', document.issuedBy!.trim()),
+            if (document.description.trim().isNotEmpty)
+              _infoRow('Описание', document.description),
+            const SizedBox(height: 4),
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    _formatDate(document.expiresAt),
-                    style: const TextStyle(
-                      color: Colors.white70,
+                    document.expiresAt == null
+                        ? 'Срок действия не указан'
+                        : 'До ${_formatDate(document.expiresAt)}',
+                    style: TextStyle(
+                      color: _dateColor(document.expiresAt),
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-
                 if (hasFile)
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -179,33 +220,41 @@ class DocumentCard extends StatelessWidget {
                   ),
               ],
             ),
-
-            const SizedBox(height: 12),
-
-            Row(
-              children: [
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2A2A2A),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'Редактировать',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _infoRow(String title, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 105,
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white38,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 12,
+                height: 1.25,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

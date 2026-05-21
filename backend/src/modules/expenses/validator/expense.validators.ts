@@ -20,9 +20,15 @@ export function parseExpenseCategory(
     return undefined;
   }
 
-  validateExpenseCategory(value);
+  if (typeof value !== 'string') {
+    throw new AppError(400, 'Invalid expense category');
+  }
 
-  return value;
+  const normalizedValue = value.trim().toUpperCase();
+
+  validateExpenseCategory(normalizedValue);
+
+  return normalizedValue as ExpenseCategory;
 }
 
 export function validateAmount(value: unknown): asserts value is number {
@@ -44,11 +50,39 @@ export function validateOptionalOdometer(value: unknown): void {
   }
 }
 
+export function validateOptionalDistanceKm(value: unknown): void {
+  if (value === undefined || value === null) return;
+
+  if (
+    typeof value !== 'number' ||
+    Number.isNaN(value) ||
+    !Number.isInteger(value) ||
+    value < 0
+  ) {
+    throw new AppError(400, 'Distance must be a non-negative integer');
+  }
+}
+
 export function validateOptionalLiters(value: unknown): void {
   if (value === undefined || value === null) return;
 
   if (typeof value !== 'number' || Number.isNaN(value) || value <= 0) {
     throw new AppError(400, 'Liters must be greater than 0');
+  }
+}
+
+export function validateDistanceAndOdometerConflict(params: {
+  distanceKm?: unknown;
+  odometer?: unknown;
+}): void {
+  const hasDistanceKm =
+    params.distanceKm !== undefined && params.distanceKm !== null;
+
+  const hasOdometer =
+    params.odometer !== undefined && params.odometer !== null;
+
+  if (hasDistanceKm && hasOdometer) {
+    throw new AppError(400, 'Use either distanceKm or odometer, not both');
   }
 }
 
@@ -71,12 +105,4 @@ export function parseOptionalDate(
   }
 
   return date;
-}
-
-export function validateOptionalDistanceKm(value: unknown): void {
-    if (value === undefined || value === null) return;
-
-    if (typeof value !=='number' || Number.isNaN(value) || !Number.isInteger(value) || value < 0) {
-        throw new AppError(400, 'Дистанция не может быть отрицательным значением');
-    }
 }

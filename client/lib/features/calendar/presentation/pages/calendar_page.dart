@@ -19,6 +19,14 @@ class CalendarPage extends StatefulWidget {
 class _CalendarPageState extends State<CalendarPage> {
   final CalendarController _controller = CalendarController();
 
+  static const String _customOption = 'Свой вариант';
+
+  static const Map<String, String> _eventTypeLabels = {
+    'custom_service': 'ТО',
+    'custom_document': 'Документы',
+    'custom': 'Своя метка',
+  };
+
   @override
   void initState() {
     super.initState();
@@ -29,6 +37,79 @@ class _CalendarPageState extends State<CalendarPage> {
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  List<String> _templatesForType(String type) {
+    switch (type) {
+      case 'custom_service':
+        return const [
+          'Замена масла',
+          'Замена фильтра(ов)',
+          'Диагностика',
+          'Шиномонтаж',
+          'Тормоза',
+          'Подвеска',
+          _customOption,
+        ];
+
+      case 'custom_document':
+        return const [
+          'ОСАГО',
+          'КАСКО',
+          'Техосмотр',
+          'Налог',
+          'Штраф',
+          _customOption,
+        ];
+
+      case 'custom':
+      default:
+        return const [
+          'Напоминание',
+          'Встреча',
+          'Покупка',
+          'Другое',
+          _customOption,
+        ];
+    }
+  }
+
+  Map<String, String> _templateItemsForType(String type) {
+    final templates = _templatesForType(type);
+
+    return {
+      for (final template in templates) template: template,
+    };
+  }
+
+  bool _canEditEvent(CalendarEvent event) {
+    final type = event.type.toLowerCase().trim();
+
+    return type == 'custom' ||
+        type == 'custom_service' ||
+        type == 'custom_document' ||
+        type == 'custom_label' ||
+        type == 'label' ||
+        type == 'my' ||
+        type == 'personal';
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+      ),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year.toString();
+
+    return '$day.$month.$year';
   }
 
   @override
@@ -68,7 +149,7 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Widget _buildBody(BuildContext scaffoldContext) {
-    if (_controller.isLoading) {
+    if (_controller.isInitialLoading) {
       return const Center(
         child: CircularProgressIndicator(),
       );
@@ -94,6 +175,7 @@ class _CalendarPageState extends State<CalendarPage> {
         child: Column(
           children: [
             _buildHeader(scaffoldContext),
+            _buildMonthLoadingIndicator(),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
@@ -106,11 +188,34 @@ class _CalendarPageState extends State<CalendarPage> {
                     const SizedBox(height: 12),
                     Expanded(
                       flex: 6,
-                      child: CalendarGrid(
-                        focusedMonth: _controller.focusedMonth,
-                        selectedDate: _controller.selectedDate,
-                        onDateTap: _controller.selectDate,
-                        markerColors: _controller.markerColorsOnDay,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        switchInCurve: Curves.easeOut,
+                        switchOutCurve: Curves.easeIn,
+                        transitionBuilder: (child, animation) {
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: const Offset(0.03, 0),
+                                end: Offset.zero,
+                              ).animate(animation),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: KeyedSubtree(
+                          key: ValueKey(
+                            '${_controller.focusedMonth.year}-'
+                            '${_controller.focusedMonth.month}',
+                          ),
+                          child: CalendarGrid(
+                            focusedMonth: _controller.focusedMonth,
+                            selectedDate: _controller.selectedDate,
+                            onDateTap: _controller.selectDate,
+                            markerColors: _controller.markerColorsOnDay,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -125,9 +230,22 @@ class _CalendarPageState extends State<CalendarPage> {
                     const SizedBox(height: 10),
                     Expanded(
                       flex: 2,
-                      child: CalendarEventList(
-                        events: _controller.eventsForSelectedDay,
-                        onEventTap: _showEditMarkSheet,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        switchInCurve: Curves.easeOut,
+                        switchOutCurve: Curves.easeIn,
+                        child: KeyedSubtree(
+                          key: ValueKey(
+                            '${_controller.selectedDate.year}-'
+                            '${_controller.selectedDate.month}-'
+                            '${_controller.selectedDate.day}-'
+                            '${_controller.eventsForSelectedDay.length}',
+                          ),
+                          child: CalendarEventList(
+                            events: _controller.eventsForSelectedDay,
+                            onEventTap: _showEditMarkSheet,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -137,6 +255,21 @@ class _CalendarPageState extends State<CalendarPage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildMonthLoadingIndicator() {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      height: _controller.isMonthLoading ? 3 : 0,
+      curve: Curves.easeOut,
+      child: _controller.isMonthLoading
+          ? const LinearProgressIndicator(
+              minHeight: 3,
+              backgroundColor: Colors.transparent,
+              color: Color(0xFF2B6BFF),
+            )
+          : const SizedBox.shrink(),
     );
   }
 
@@ -214,31 +347,37 @@ class _CalendarPageState extends State<CalendarPage> {
       children: [
         _monthArrowButton(
           icon: Icons.chevron_left,
-          onTap: _controller.previousMonth,
+          onTap: _controller.canGoToPreviousMonth
+              ? _controller.previousMonth
+              : null,
         ),
         const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 10,
-          ),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A1A1A),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            _controller.focusedMonthLabel,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          child: Container(
+            key: ValueKey(_controller.focusedMonthLabel),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 10,
+            ),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1A1A1A),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              _controller.focusedMonthLabel,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),
         const SizedBox(width: 8),
         _monthArrowButton(
           icon: Icons.chevron_right,
-          onTap: _controller.nextMonth,
+          onTap: _controller.canGoToNextMonth ? _controller.nextMonth : null,
         ),
       ],
     );
@@ -246,21 +385,26 @@ class _CalendarPageState extends State<CalendarPage> {
 
   Widget _monthArrowButton({
     required IconData icon,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
   }) {
+    final isEnabled = onTap != null;
+
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: onTap,
-      child: Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A1A1A),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(
-          icon,
-          color: Colors.white,
+      child: Opacity(
+        opacity: isEnabled ? 1 : 0.35,
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: const Color(0xFF1A1A1A),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(
+            icon,
+            color: Colors.white,
+          ),
         ),
       ),
     );
@@ -318,6 +462,9 @@ class _CalendarPageState extends State<CalendarPage> {
     DateTime selectedDate = _controller.selectedDate;
     String selectedColorHex = '#2B6BFF';
 
+    String selectedEventType = 'custom_service';
+    String selectedTemplate = _templatesForType(selectedEventType).first;
+
     const availableColors = [
       '#2B6BFF',
       '#4A4DFF',
@@ -358,10 +505,44 @@ class _CalendarPageState extends State<CalendarPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _sheetTextField(
-                    controller: titleController,
-                    hint: 'Название',
+                  _dropDownBox(
+                    hint: 'Тип события',
+                    value: selectedEventType,
+                    items: _eventTypeLabels,
+                    onChanged: (value) {
+                      if (value == null) return;
+
+                      setModalState(() {
+                        selectedEventType = value;
+                        selectedTemplate = _templatesForType(value).first;
+                        titleController.clear();
+                      });
+                    },
                   ),
+                  const SizedBox(height: 10),
+                  _dropDownBox(
+                    hint: 'Событие',
+                    value: selectedTemplate,
+                    items: _templateItemsForType(selectedEventType),
+                    onChanged: (value) {
+                      if (value == null) return;
+
+                      setModalState(() {
+                        selectedTemplate = value;
+
+                        if (value != _customOption) {
+                          titleController.clear();
+                        }
+                      });
+                    },
+                  ),
+                  if (selectedTemplate == _customOption) ...[
+                    const SizedBox(height: 10),
+                    _sheetTextField(
+                      controller: titleController,
+                      hint: 'Название события',
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   _sheetTextField(
                     controller: descriptionController,
@@ -375,8 +556,8 @@ class _CalendarPageState extends State<CalendarPage> {
                       final picked = await showDatePicker(
                         context: context,
                         initialDate: selectedDate,
-                        firstDate: DateTime(2020, 1, 1),
-                        lastDate: DateTime(2035, 12, 31),
+                        firstDate: _controller.firstAllowedDate,
+                        lastDate: _controller.lastAllowedDate,
                       );
 
                       if (picked != null) {
@@ -400,7 +581,7 @@ class _CalendarPageState extends State<CalendarPage> {
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            '${selectedDate.day}.${selectedDate.month}.${selectedDate.year}',
+                            _formatDate(selectedDate),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 14,
@@ -459,7 +640,9 @@ class _CalendarPageState extends State<CalendarPage> {
                         ),
                       ),
                       onPressed: () {
-                        final title = titleController.text.trim();
+                        final title = selectedTemplate == _customOption
+                            ? titleController.text.trim()
+                            : selectedTemplate;
 
                         if (title.isEmpty) {
                           return;
@@ -472,6 +655,7 @@ class _CalendarPageState extends State<CalendarPage> {
                             description: descriptionController.text.trim(),
                             date: selectedDate,
                             colorHex: selectedColorHex,
+                            type: selectedEventType,
                           ),
                         );
                       },
@@ -495,17 +679,31 @@ class _CalendarPageState extends State<CalendarPage> {
     titleController.dispose();
     descriptionController.dispose();
 
-    if (result != null) {
-      _controller.addCustomEvent(
-        title: result.title,
-        description: result.description,
-        date: result.date,
-        colorHex: result.colorHex,
-      );
-    }
+    if (result == null) return;
+
+    final success = await _controller.addCustomEvent(
+      title: result.title,
+      description: result.description,
+      date: result.date,
+      colorHex: result.colorHex,
+      type: result.type,
+    );
+
+    if (!mounted) return;
+
+    _showMessage(
+      success
+          ? 'Событие добавлено'
+          : _controller.actionErrorMessage ?? 'Не удалось добавить событие',
+    );
   }
 
   Future<void> _showEditMarkSheet(CalendarEvent event) async {
+    if (!_canEditEvent(event)) {
+      _showMessage('Это системное событие пока нельзя редактировать');
+      return;
+    }
+
     final titleController = TextEditingController(text: event.title);
     final descriptionController = TextEditingController(
       text: event.description,
@@ -513,6 +711,18 @@ class _CalendarPageState extends State<CalendarPage> {
 
     DateTime selectedDate = event.date;
     String selectedColorHex = event.colorHex;
+
+    String selectedEventType =
+        _eventTypeLabels.containsKey(event.type) ? event.type : 'custom';
+
+    final initialTemplates = _templatesForType(selectedEventType);
+
+    String selectedTemplate =
+        initialTemplates.contains(event.title) ? event.title : _customOption;
+
+    if (selectedTemplate != _customOption) {
+      titleController.clear();
+    }
 
     const availableColors = [
       '#2B6BFF',
@@ -554,10 +764,44 @@ class _CalendarPageState extends State<CalendarPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _sheetTextField(
-                    controller: titleController,
-                    hint: 'Название',
+                  _dropDownBox(
+                    hint: 'Тип события',
+                    value: selectedEventType,
+                    items: _eventTypeLabels,
+                    onChanged: (value) {
+                      if (value == null) return;
+
+                      setModalState(() {
+                        selectedEventType = value;
+                        selectedTemplate = _templatesForType(value).first;
+                        titleController.clear();
+                      });
+                    },
                   ),
+                  const SizedBox(height: 10),
+                  _dropDownBox(
+                    hint: 'Событие',
+                    value: selectedTemplate,
+                    items: _templateItemsForType(selectedEventType),
+                    onChanged: (value) {
+                      if (value == null) return;
+
+                      setModalState(() {
+                        selectedTemplate = value;
+
+                        if (value != _customOption) {
+                          titleController.clear();
+                        }
+                      });
+                    },
+                  ),
+                  if (selectedTemplate == _customOption) ...[
+                    const SizedBox(height: 10),
+                    _sheetTextField(
+                      controller: titleController,
+                      hint: 'Название события',
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   _sheetTextField(
                     controller: descriptionController,
@@ -571,8 +815,8 @@ class _CalendarPageState extends State<CalendarPage> {
                       final picked = await showDatePicker(
                         context: context,
                         initialDate: selectedDate,
-                        firstDate: DateTime(2020, 1, 1),
-                        lastDate: DateTime(2035, 12, 31),
+                        firstDate: _controller.firstAllowedDate,
+                        lastDate: _controller.lastAllowedDate,
                       );
 
                       if (picked != null) {
@@ -596,7 +840,7 @@ class _CalendarPageState extends State<CalendarPage> {
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            '${selectedDate.day}.${selectedDate.month}.${selectedDate.year}',
+                            _formatDate(selectedDate),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 14,
@@ -686,7 +930,9 @@ class _CalendarPageState extends State<CalendarPage> {
                               ),
                             ),
                             onPressed: () {
-                              final title = titleController.text.trim();
+                              final title = selectedTemplate == _customOption
+                                  ? titleController.text.trim()
+                                  : selectedTemplate;
 
                               if (title.isEmpty) {
                                 return;
@@ -701,6 +947,7 @@ class _CalendarPageState extends State<CalendarPage> {
                                       descriptionController.text.trim(),
                                   date: selectedDate,
                                   colorHex: selectedColorHex,
+                                  type: selectedEventType,
                                 ),
                               );
                             },
@@ -727,21 +974,37 @@ class _CalendarPageState extends State<CalendarPage> {
     titleController.dispose();
     descriptionController.dispose();
 
-    if (result == null) {
-      return;
-    }
+    if (result == null) return;
 
     if (result.shouldDelete) {
-      _controller.deleteCustomEvent(result.id);
+      final success = await _controller.deleteCustomEvent(result.id);
+
+      if (!mounted) return;
+
+      _showMessage(
+        success
+            ? 'Событие удалено'
+            : _controller.actionErrorMessage ?? 'Не удалось удалить событие',
+      );
+
       return;
     }
 
-    _controller.updateCustomEvent(
+    final success = await _controller.updateCustomEvent(
       id: result.id,
       title: result.title,
       description: result.description,
       date: result.date,
       colorHex: result.colorHex,
+      type: result.type,
+    );
+
+    if (!mounted) return;
+
+    _showMessage(
+      success
+          ? 'Событие обновлено'
+          : _controller.actionErrorMessage ?? 'Не удалось обновить событие',
     );
   }
 
@@ -764,6 +1027,44 @@ class _CalendarPageState extends State<CalendarPage> {
           borderSide: BorderSide.none,
         ),
       ),
+    );
+  }
+
+  Widget _dropDownBox({
+    required String hint,
+    required String? value,
+    required Map<String, String> items,
+    required ValueChanged<String?> onChanged,
+  }) {
+    final safeValue = value != null && items.containsKey(value) ? value : null;
+
+    return DropdownButtonFormField<String>(
+      value: safeValue,
+      dropdownColor: const Color(0xFF1A1C20),
+      style: const TextStyle(
+        color: Colors.white,
+      ),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(
+          color: Colors.white38,
+        ),
+        filled: true,
+        fillColor: const Color(0xFF101010),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
+      ),
+      items: items.entries
+          .map(
+            (entry) => DropdownMenuItem<String>(
+              value: entry.key,
+              child: Text(entry.value),
+            ),
+          )
+          .toList(),
+      onChanged: onChanged,
     );
   }
 
@@ -791,12 +1092,14 @@ class _NewCalendarMark {
   final String description;
   final DateTime date;
   final String colorHex;
+  final String type;
 
   const _NewCalendarMark({
     required this.title,
     required this.description,
     required this.date,
     required this.colorHex,
+    required this.type,
   });
 }
 
@@ -806,6 +1109,7 @@ class _EditedCalendarMark {
   final String description;
   final DateTime date;
   final String colorHex;
+  final String type;
   final bool shouldDelete;
 
   const _EditedCalendarMark._({
@@ -814,6 +1118,7 @@ class _EditedCalendarMark {
     required this.description,
     required this.date,
     required this.colorHex,
+    required this.type,
     required this.shouldDelete,
   });
 
@@ -823,6 +1128,7 @@ class _EditedCalendarMark {
     required String description,
     required DateTime date,
     required String colorHex,
+    required String type,
   }) {
     return _EditedCalendarMark._(
       id: id,
@@ -830,6 +1136,7 @@ class _EditedCalendarMark {
       description: description,
       date: date,
       colorHex: colorHex,
+      type: type,
       shouldDelete: false,
     );
   }
@@ -841,6 +1148,7 @@ class _EditedCalendarMark {
       description: '',
       date: DateTime.now(),
       colorHex: '#2B6BFF',
+      type: 'custom',
       shouldDelete: true,
     );
   }

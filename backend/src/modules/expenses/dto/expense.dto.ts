@@ -66,9 +66,16 @@ export interface ExpenseSummaryDto {
   averageFuelConsumptionPer100Km: number | null;
 }
 
+export interface ExpenseMetaDto {
+  minMonth: string;
+  maxMonth: string;
+  userCreatedAt: string;
+}
+
 export interface ExpenseQueryDto {
   vehicleId?: string;
   category?: ExpenseCategory;
+  month?: string;
   dateFrom?: Date;
   dateTo?: Date;
 }

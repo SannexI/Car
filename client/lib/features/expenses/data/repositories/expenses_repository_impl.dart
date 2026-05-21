@@ -10,7 +10,6 @@ import '../../domain/repository/expenses_repository.dart';
 import '../models/expense_entry_model.dart';
 import '../models/expense_summary_model.dart';
 
-
 class ExpensesRepositoryImpl implements ExpensesRepository {
   final http.Client _client;
   final AuthTokenStorage _tokenStorage;
@@ -22,10 +21,54 @@ class ExpensesRepositoryImpl implements ExpensesRepository {
         _tokenStorage = tokenStorage ?? AuthTokenStorage();
 
   @override
-  Future<List<ExpenseEntry>> getExpenses() async {
+  Future<DateTime> getExpensesStartMonth() async {
     final token = await _getToken();
 
-    final uri = Uri.parse('${ApiConfig.baseUrl}/expenses');
+    final uri = Uri.parse('${ApiConfig.baseUrl}/expenses/meta');
+
+    final response = await _client.get(
+      uri,
+      headers: _headers(token),
+    );
+
+    final data = _decodeResponseBody(response.body);
+
+    if (response.statusCode != 200) {
+      final message = data['message'];
+
+      if (message is String && message.isNotEmpty) {
+        throw Exception(message);
+      }
+
+      throw Exception('Не удалось загрузить период расходов');
+    }
+
+    final metaJson = data['meta'];
+
+    if (metaJson is! Map<String, dynamic>) {
+      throw Exception('Backend вернул некорректные данные периода');
+    }
+
+    final minMonth = metaJson['minMonth'];
+
+    if (minMonth is! String || minMonth.isEmpty) {
+      throw Exception('Backend не вернул стартовый месяц');
+    }
+
+    return _parseMonthKey(minMonth);
+  }
+
+  @override
+  Future<List<ExpenseEntry>> getExpenses({
+    required String month,
+  }) async {
+    final token = await _getToken();
+
+    final uri = Uri.parse('${ApiConfig.baseUrl}/expenses').replace(
+      queryParameters: {
+        'month': month,
+      },
+    );
 
     final response = await _client.get(
       uri,
@@ -57,10 +100,16 @@ class ExpensesRepositoryImpl implements ExpensesRepository {
   }
 
   @override
-  Future<ExpenseSummary> getExpenseSummary() async {
+  Future<ExpenseSummary> getExpenseSummary({
+    required String month,
+  }) async {
     final token = await _getToken();
 
-    final uri = Uri.parse('${ApiConfig.baseUrl}/expenses/summary');
+    final uri = Uri.parse('${ApiConfig.baseUrl}/expenses/summary').replace(
+      queryParameters: {
+        'month': month,
+      },
+    );
 
     final response = await _client.get(
       uri,
@@ -95,6 +144,7 @@ class ExpensesRepositoryImpl implements ExpensesRepository {
     required double amount,
     required DateTime date,
     String? description,
+    int? odometer,
     int? distanceKm,
     double? liters,
     String? fuelType,
@@ -109,6 +159,7 @@ class ExpensesRepositoryImpl implements ExpensesRepository {
       amount: amount,
       date: date,
       description: description,
+      odometer: odometer,
       distanceKm: distanceKm,
       liters: liters,
       fuelType: fuelType,
@@ -143,6 +194,76 @@ class ExpensesRepositoryImpl implements ExpensesRepository {
     }
 
     return ExpenseEntryModel.fromJson(expenseJson);
+  }
+
+  @override
+  Future<ExpenseEntry> updateExpense(ExpenseEntry entry) async {
+    final token = await _getToken();
+
+    final model = ExpenseEntryModel(
+      id: entry.id,
+      amount: entry.amount,
+      category: entry.category,
+      date: entry.date,
+      title: entry.title,
+      description: entry.description,
+      odometer: entry.odometer,
+      distanceKm: entry.distanceKm,
+      liters: entry.liters,
+      fuelType: entry.fuelType,
+    );
+
+    final uri = Uri.parse('${ApiConfig.baseUrl}/expenses/${entry.id}');
+
+    final response = await _client.patch(
+      uri,
+      headers: _headers(token),
+      body: jsonEncode(model.toUpdateJson()),
+    );
+
+    final data = _decodeResponseBody(response.body);
+
+    if (response.statusCode != 200) {
+      final message = data['message'];
+
+      if (message is String && message.isNotEmpty) {
+        throw Exception(message);
+      }
+
+      throw Exception('Не удалось обновить расход');
+    }
+
+    final expenseJson = data['expense'];
+
+    if (expenseJson is! Map<String, dynamic>) {
+      throw Exception('Backend вернул некорректный расход');
+    }
+
+    return ExpenseEntryModel.fromJson(expenseJson);
+  }
+
+  @override
+  Future<void> deleteExpense(String expenseId) async {
+    final token = await _getToken();
+
+    final uri = Uri.parse('${ApiConfig.baseUrl}/expenses/$expenseId');
+
+    final response = await _client.delete(
+      uri,
+      headers: _headers(token),
+    );
+
+    final data = _decodeResponseBody(response.body);
+
+    if (response.statusCode != 200) {
+      final message = data['message'];
+
+      if (message is String && message.isNotEmpty) {
+        throw Exception(message);
+      }
+
+      throw Exception('Не удалось удалить расход');
+    }
   }
 
   Future<String> _getPrimaryVehicleId(String token) async {
@@ -225,68 +346,21 @@ class ExpensesRepositoryImpl implements ExpensesRepository {
 
     return {};
   }
-  
-  @override
-  Future<void> deleteExpense(String expenseId) async {
-    final token = await _getToken();
-    final uri = Uri.parse('${ApiConfig.baseUrl}/expenses/$expenseId');
 
-    final response = await _client.delete(
-      uri, 
-      headers: _headers(token),
-    );
+  DateTime _parseMonthKey(String value) {
+    final parts = value.split('-');
 
-    final data = _decodeResponseBody(response.body);
-
-    if (response.statusCode != 200) {
-      final message = data['message'];
-
-      if (message is String && message.isNotEmpty){
-        throw Exception(message);
-      }
-      throw Exception('Не удалось удалить расход');
+    if (parts.length != 2) {
+      throw Exception('Некорректный формат месяца');
     }
-  }
-  
-  @override
-  Future<ExpenseEntry> updateExpense(ExpenseEntry entry) async {
-    final token = await _getToken();
-    final model = ExpenseEntryModel(
-      id: entry.id, 
-      amount: entry.amount, 
-      category: entry.category, 
-      date: entry.date, 
-      title: entry.title, 
-      description: entry.description,
-      distanceKm: entry.distanceKm,
-      liters: entry.liters,
-      fuelType: entry.fuelType,
-    );
 
-    final uri = Uri.parse('${ApiConfig.baseUrl}/expenses/${entry.id}');
-    final response = await _client.patch(
-      uri,
-      headers: _headers(token),
-      body: jsonEncode(
-        model.toUpdateJson(),
-      ),
-    );
+    final year = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
 
-    final data = _decodeResponseBody(response.body);
-
-    if(response.statusCode !=200) {
-      final message = data['message'];
-
-      if(message is String && message.isNotEmpty) {
-        throw Exception(message);
-      }
-
-      throw Exception('Не удалось обновить');
+    if (year == null || month == null || month < 1 || month > 12) {
+      throw Exception('Некорректный формат месяца');
     }
-    final expenseJson = data['expense'];
-    if(expenseJson is! Map<String, dynamic>) {
-      throw Exception('Что-то пошло не так, просим прощения!');
-    }
-    return ExpenseEntryModel.fromJson(expenseJson);
+
+    return DateTime(year, month);
   }
 }

@@ -6,6 +6,7 @@ import { AppError } from '../../shared/errors/app-error';
 import {
   CreateExpenseDto,
   ExpenseDto,
+  ExpenseMetaDto,
   ExpenseSummaryDto,
   UpdateExpenseDto,
 } from './dto/expense.dto';
@@ -19,7 +20,7 @@ import {
   parseExpenseCategory,
   parseOptionalDate,
   validateAmount,
-  validateExpenseCategory,
+  validateDistanceAndOdometerConflict,
   validateOptionalDistanceKm,
   validateOptionalLiters,
   validateOptionalOdometer,
@@ -40,6 +41,55 @@ function getStringQueryParam(
   }
 
   return value;
+}
+
+function toMonthKey(date: Date): string {
+  const year = date.getUTCFullYear().toString().padStart(4, '0');
+  const month = (date.getUTCMonth() + 1).toString().padStart(2, '0');
+
+  return `${year}-${month}`;
+}
+
+function getMonthRange(month: string): {
+  gte: Date;
+  lt: Date;
+} {
+  const match = /^(\d{4})-(\d{2})$/.exec(month);
+
+  if (!match) {
+    throw new AppError(400, 'Invalid month format. Use YYYY-MM');
+  }
+
+  const year = Number(match[1]);
+  const monthNumber = Number(match[2]);
+
+  if (monthNumber < 1 || monthNumber > 12) {
+    throw new AppError(400, 'Invalid month format. Use YYYY-MM');
+  }
+
+  return {
+    gte: new Date(Date.UTC(year, monthNumber - 1, 1)),
+    lt: new Date(Date.UTC(year, monthNumber, 1)),
+  };
+}
+
+function getExpenseDateRange(query: Record<string, unknown>): {
+  gte?: Date;
+  lt?: Date;
+} {
+  const month = getStringQueryParam(query, 'month');
+
+  if (month) {
+    return getMonthRange(month);
+  }
+
+  const dateFrom = parseOptionalDate(query.dateFrom, 'dateFrom');
+  const dateTo = parseOptionalDate(query.dateTo, 'dateTo');
+
+  return {
+    ...(dateFrom ? { gte: dateFrom } : {}),
+    ...(dateTo ? { lt: dateTo } : {}),
+  };
 }
 
 async function ensureVehicleBelongsToUser(
@@ -165,15 +215,36 @@ async function recalculateVehicleOdometer(params: {
 }
 
 class ExpensesService {
+  async getMeta(userId: string): Promise<ExpenseMetaDto> {
+    const user = await prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+      select: {
+        createdAt: true,
+      },
+    });
+
+    if (!user) {
+      throw new AppError(404, 'User not found');
+    }
+
+    const now = new Date();
+
+    return {
+      minMonth: toMonthKey(user.createdAt),
+      maxMonth: toMonthKey(now),
+      userCreatedAt: user.createdAt.toISOString(),
+    };
+  }
+
   async getExpenses(
     userId: string,
     query: Record<string, unknown>,
   ): Promise<ExpenseDto[]> {
     const vehicleId = getStringQueryParam(query, 'vehicleId');
     const category = parseExpenseCategory(query.category);
-
-    const dateFrom = parseOptionalDate(query.dateFrom, 'dateFrom');
-    const dateTo = parseOptionalDate(query.dateTo, 'dateTo');
+    const dateRange = getExpenseDateRange(query);
 
     if (vehicleId) {
       await ensureVehicleBelongsToUser(vehicleId, userId);
@@ -183,12 +254,9 @@ class ExpensesService {
       userId,
       ...(vehicleId ? { vehicleId } : {}),
       ...(category ? { category } : {}),
-      ...(dateFrom || dateTo
+      ...(dateRange.gte || dateRange.lt
         ? {
-            expenseDate: {
-              ...(dateFrom ? { gte: dateFrom } : {}),
-              ...(dateTo ? { lt: dateTo } : {}),
-            },
+            expenseDate: dateRange,
           }
         : {}),
     };
@@ -235,7 +303,17 @@ class ExpensesService {
       throw new AppError(400, 'Title is required');
     }
 
-    validateExpenseCategory(dto.category);
+    validateDistanceAndOdometerConflict({
+      distanceKm: dto.distanceKm,
+      odometer: dto.odometer,
+    });
+
+    const categoryToSave = parseExpenseCategory(dto.category);
+
+    if (!categoryToSave) {
+      throw new AppError(400, 'Invalid expense category');
+    }
+
     validateAmount(dto.amount);
     validateOptionalOdometer(dto.odometer);
     validateOptionalDistanceKm(dto.distanceKm);
@@ -259,7 +337,7 @@ class ExpensesService {
         vehicleId: dto.vehicleId,
 
         title: dto.title.trim(),
-        category: dto.category,
+        category: categoryToSave,
         amount: dto.amount,
         currency: dto.currency ?? 'RUB',
 
@@ -317,8 +395,18 @@ class ExpensesService {
       throw new AppError(400, 'Title must contain at least 2 characters');
     }
 
-    if (dto.category !== undefined) {
-      validateExpenseCategory(dto.category);
+    validateDistanceAndOdometerConflict({
+      distanceKm: dto.distanceKm,
+      odometer: dto.odometer,
+    });
+
+    const categoryToSave =
+      dto.category !== undefined
+        ? parseExpenseCategory(dto.category)
+        : undefined;
+
+    if (dto.category !== undefined && !categoryToSave) {
+      throw new AppError(400, 'Invalid expense category');
     }
 
     if (dto.amount !== undefined) {
@@ -342,13 +430,19 @@ class ExpensesService {
         ? parseOptionalDate(dto.expenseDate, 'expenseDate')
         : undefined;
 
+    const hasDistanceKm =
+      dto.distanceKm !== undefined && dto.distanceKm !== null;
+
+    const hasOdometer =
+      dto.odometer !== undefined && dto.odometer !== null;
+
     let nextOdometerFromDistance: number | undefined;
 
-    if (dto.distanceKm !== undefined) {
+    if (hasDistanceKm) {
       const vehicle = await getVehicleForUser(existing.vehicleId, userId);
 
       const oldDistance = existing.distanceKm ?? 0;
-      const newDistance = dto.distanceKm ?? 0;
+      const newDistance = dto.distanceKm as number;
       const distanceDelta = newDistance - oldDistance;
 
       nextOdometerFromDistance = Math.max(
@@ -368,9 +462,9 @@ class ExpensesService {
             }
           : {}),
 
-        ...(dto.category !== undefined
+        ...(categoryToSave !== undefined
           ? {
-              category: dto.category,
+              category: categoryToSave,
             }
           : {}),
 
@@ -389,13 +483,23 @@ class ExpensesService {
         ...(dto.distanceKm !== undefined
           ? {
               distanceKm: dto.distanceKm,
+            }
+          : {}),
+
+        ...(hasDistanceKm
+          ? {
               odometer: nextOdometerFromDistance ?? null,
             }
           : {}),
 
-        ...(dto.distanceKm === undefined && dto.odometer !== undefined
+        ...(dto.odometer !== undefined && !hasDistanceKm
           ? {
               odometer: dto.odometer,
+              ...(dto.odometer !== null
+                ? {
+                    distanceKm: null,
+                  }
+                : {}),
             }
           : {}),
 
@@ -426,13 +530,13 @@ class ExpensesService {
       select: expenseSelect,
     });
 
-    if (nextOdometerFromDistance !== undefined) {
+    if (hasDistanceKm && nextOdometerFromDistance !== undefined) {
       await updateVehicleOdometer({
         userId,
         vehicleId: existing.vehicleId,
         odometer: nextOdometerFromDistance,
       });
-    } else if (dto.odometer !== undefined) {
+    } else if (hasOdometer || dto.odometer === null) {
       await recalculateVehicleOdometer({
         userId,
         vehicleId: existing.vehicleId,
@@ -499,9 +603,7 @@ class ExpensesService {
     query: Record<string, unknown>,
   ): Promise<ExpenseSummaryDto> {
     const vehicleId = getStringQueryParam(query, 'vehicleId');
-
-    const dateFrom = parseOptionalDate(query.dateFrom, 'dateFrom');
-    const dateTo = parseOptionalDate(query.dateTo, 'dateTo');
+    const dateRange = getExpenseDateRange(query);
 
     const vehicleForSummary = vehicleId
       ? await getVehicleForUser(vehicleId, userId)
@@ -510,12 +612,9 @@ class ExpensesService {
     const where: Prisma.ExpenseWhereInput = {
       userId,
       ...(vehicleId ? { vehicleId } : {}),
-      ...(dateFrom || dateTo
+      ...(dateRange.gte || dateRange.lt
         ? {
-            expenseDate: {
-              ...(dateFrom ? { gte: dateFrom } : {}),
-              ...(dateTo ? { lt: dateTo } : {}),
-            },
+            expenseDate: dateRange,
           }
         : {}),
     };

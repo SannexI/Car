@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../../shared/widgets/bottom_bar/app_bottom_bar.dart';
+import '../../../../shared/widgets/drawer/app_drawer.dart';
+import '../../../calendar/data/repositories/calendar_repository_impl.dart';
+import '../../../calendar/domain/entities/calendar_event.dart';
+import '../../../calendar/domain/usecases/create_calendar_event_usecase.dart';
 import '../../../garage/presentation/pages/garage_page.dart';
 import '../../domain/entities/expense_entry.dart';
 import '../state/expenses_controller.dart';
@@ -19,6 +23,9 @@ class ExpensesPage extends StatefulWidget {
 
 class _ExpensesPageState extends State<ExpensesPage> {
   final ExpensesController _controller = ExpensesController();
+
+  final CreateCalendarEventUseCase _createCalendarEventUseCase =
+      CreateCalendarEventUseCase(CalendarRepositoryImpl());
 
   @override
   void initState() {
@@ -40,17 +47,21 @@ class _ExpensesPageState extends State<ExpensesPage> {
       ),
     );
 
-    if (result is ExpenseEntry) {
-      final success = await _controller.addExpense(result);
+    if (result is! ExpenseEntry) return;
 
-      if (!mounted) return;
+    final success = await _controller.addExpense(result);
 
-      _showSnackBar(
-        success
-            ? 'Расход добавлен'
-            : _controller.actionErrorMessage ?? 'Не удалось добавить расход',
-      );
-    }
+    if (!mounted) return;
+
+    _showSnackBar(
+      success
+          ? 'Расход добавлен'
+          : _controller.actionErrorMessage ?? 'Не удалось добавить расход',
+    );
+
+    if (!success) return;
+
+    await _maybeOfferServiceReminder(result);
   }
 
   Future<void> _openEditExpensePage(ExpenseEntry expense) async {
@@ -63,17 +74,143 @@ class _ExpensesPageState extends State<ExpensesPage> {
       ),
     );
 
-    if (result is ExpenseEntry) {
-      final success = await _controller.updateExpense(result);
+    if (result is! ExpenseEntry) return;
+
+    final success = await _controller.updateExpense(result);
+
+    if (!mounted) return;
+
+    _showSnackBar(
+      success
+          ? 'Расход обновлён'
+          : _controller.actionErrorMessage ?? 'Не удалось обновить расход',
+    );
+  }
+
+  Future<void> _maybeOfferServiceReminder(ExpenseEntry expense) async {
+    if (!_shouldOfferServiceReminder(expense)) return;
+
+    final reminderDate = _addOneYear(expense.date);
+
+    final shouldCreate = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF1A1C20),
+          title: const Text(
+            'Создать напоминание?',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          content: Text(
+            'Добавить в календарь событие "${expense.title}" '
+            'на ${_formatShortDate(reminderDate)}?',
+            style: const TextStyle(
+              color: Colors.white70,
+              height: 1.35,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Не сейчас'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Создать'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldCreate != true) return;
+
+    await _createServiceReminder(
+      expense: expense,
+      reminderDate: reminderDate,
+    );
+  }
+
+  bool _shouldOfferServiceReminder(ExpenseEntry expense) {
+    final category = expense.category.toLowerCase().trim();
+
+    if (category != 'service' && category != 'parts') {
+      return false;
+    }
+
+    final title = expense.title.toLowerCase().trim();
+
+    if (title.contains('масл')) return true;
+    if (title.contains('фильтр')) return true;
+    if (title.contains('диагност')) return true;
+    if (title.contains('шиномонтаж')) return true;
+    if (title.contains('тормоз')) return true;
+    if (title.contains('подвес')) return true;
+
+    return category == 'service';
+  }
+
+  Future<void> _createServiceReminder({
+    required ExpenseEntry expense,
+    required DateTime reminderDate,
+  }) async {
+    try {
+      final descriptionParts = <String>[
+        'Автоматическое напоминание после расхода "${expense.title}".',
+      ];
+
+      if (expense.odometer != null) {
+        descriptionParts.add('Пробег на момент ТО: ${expense.odometer} км.');
+      }
+
+      final note = expense.description?.trim();
+
+      if (note != null && note.isNotEmpty) {
+        descriptionParts.add('Заметка: $note');
+      }
+
+      final event = CalendarEvent(
+        id: '',
+        title: expense.title,
+        description: descriptionParts.join('\n'),
+        date: reminderDate,
+        type: 'custom_service',
+        colorHex: '#2B6BFF',
+      );
+
+      await _createCalendarEventUseCase(event);
 
       if (!mounted) return;
 
+      _showSnackBar('Напоминание добавлено в календарь');
+    } catch (e) {
+      if (!mounted) return;
+
       _showSnackBar(
-        success
-            ? 'Расход обновлён'
-            : _controller.actionErrorMessage ?? 'Не удалось обновить расход',
+        e.toString().replaceFirst('Exception: ', ''),
       );
     }
+  }
+
+  DateTime _addOneYear(DateTime date) {
+    final targetYear = date.year + 1;
+    final lastDayOfTargetMonth = DateTime(
+      targetYear,
+      date.month + 1,
+      0,
+    ).day;
+
+    final safeDay =
+        date.day > lastDayOfTargetMonth ? lastDayOfTargetMonth : date.day;
+
+    return DateTime(
+      targetYear,
+      date.month,
+      safeDay,
+    );
   }
 
   void _openExpenseDetails(ExpenseEntry expense) {
@@ -139,9 +276,15 @@ class _ExpensesPageState extends State<ExpensesPage> {
                   _detailRow('Дата', _formatDate(expense.date)),
                   _detailRow('Описание', _expenseDescription(expense)),
                   if (expense.distanceKm != null)
-                    _detailRow('Добавлено пробега', '+${expense.distanceKm} км'),
+                    _detailRow(
+                      'Пробег с последней заправки',
+                      '${expense.distanceKm} км',
+                    ),
                   if (expense.odometer != null)
-                    _detailRow('Итоговый пробег', '${expense.odometer} км'),
+                    _detailRow(
+                      'Пробег на момент ТО',
+                      '${expense.odometer} км',
+                    ),
                   if (expense.fuelType != null &&
                       expense.fuelType!.trim().isNotEmpty)
                     _detailRow('Тип топлива', expense.fuelType!),
@@ -246,6 +389,14 @@ class _ExpensesPageState extends State<ExpensesPage> {
     return '${date.day} ${_monthName(date.month)} ${date.year}';
   }
 
+  String _formatShortDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year.toString();
+
+    return '$day.$month.$year';
+  }
+
   String _categoryTitle(String category) {
     switch (category) {
       case 'fuel':
@@ -278,6 +429,8 @@ class _ExpensesPageState extends State<ExpensesPage> {
   }
 
   void _showSnackBar(String message) {
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -292,7 +445,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 130,
+            width: 150,
             child: Text(
               title,
               style: const TextStyle(
@@ -325,6 +478,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
       builder: (context, _) {
         return Scaffold(
           backgroundColor: const Color(0xFF0D0D0D),
+          drawer: const AppDrawer(),
           body: SafeArea(
             child: Stack(
               children: [
@@ -495,6 +649,29 @@ class _ExpensesPageState extends State<ExpensesPage> {
       ),
       child: Row(
         children: [
+          Builder(
+            builder: (context) {
+              return InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  Scaffold.of(context).openDrawer();
+                },
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.menu,
+                    color: Colors.white,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(width: 12),
           const Expanded(
             child: Text(
               'Расходы',

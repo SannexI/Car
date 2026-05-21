@@ -1,0 +1,9 @@
+import 'dart:typed_data';
+
+Future<void> openDocumentFileBytes({
+  required Uint8List bytes,
+  required String fileName,
+  required String contentType,
+}) async {
+  throw UnsupportedError('Открытие файлов не поддерживается на этой платформе');
+}

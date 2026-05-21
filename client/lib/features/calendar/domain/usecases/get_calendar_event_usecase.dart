@@ -6,7 +6,7 @@ class GetCalendarEventsUseCase {
 
   GetCalendarEventsUseCase(this.repository);
 
-  Future<List<CalendarEvent>> call() {
-    return repository.getCalendarEvents();
+  Future<List<CalendarEvent>> call(String month) {
+    return repository.getCalendarEvents(month: month);
   }
 }

@@ -6,10 +6,12 @@ import '../../domain/entities/expense_summary.dart';
 import '../../domain/usecases/create_expense_usecase.dart';
 import '../../domain/usecases/delete_expense_usecase.dart';
 import '../../domain/usecases/get_expense_summary_usecase.dart';
+import '../../domain/usecases/get_expenses_start_month_usecase.dart';
 import '../../domain/usecases/get_expenses_usecase.dart';
 import '../../domain/usecases/update_expense_usecase.dart';
 
 class ExpensesController extends ChangeNotifier {
+  final GetExpensesStartMonthUseCase _getExpensesStartMonthUseCase;
   final GetExpensesUseCase _getExpensesUseCase;
   final GetExpenseSummaryUseCase _getExpenseSummaryUseCase;
   final CreateExpenseUseCase _createExpenseUseCase;
@@ -17,12 +19,15 @@ class ExpensesController extends ChangeNotifier {
   final UpdateExpenseUseCase _updateExpenseUseCase;
 
   ExpensesController({
+    GetExpensesStartMonthUseCase? getExpensesStartMonthUseCase,
     GetExpensesUseCase? getExpensesUseCase,
     GetExpenseSummaryUseCase? getExpenseSummaryUseCase,
     CreateExpenseUseCase? createExpenseUseCase,
     DeleteExpenseUseCase? deleteExpenseUseCase,
     UpdateExpenseUseCase? updateExpenseUseCase,
-  })  : _getExpensesUseCase =
+  })  : _getExpensesStartMonthUseCase = getExpensesStartMonthUseCase ??
+            GetExpensesStartMonthUseCase(ExpensesRepositoryImpl()),
+        _getExpensesUseCase =
             getExpensesUseCase ?? GetExpensesUseCase(ExpensesRepositoryImpl()),
         _getExpenseSummaryUseCase = getExpenseSummaryUseCase ??
             GetExpenseSummaryUseCase(ExpensesRepositoryImpl()),
@@ -45,22 +50,54 @@ class ExpensesController extends ChangeNotifier {
   List<ExpenseEntry> expenses = [];
   ExpenseSummary? summary;
 
-  List<DateTime> _availableMonths = [];
-  int _selectedMonthIndex = 0;
+  final Map<String, List<ExpenseEntry>> _expensesCache = {};
+  final Map<String, ExpenseSummary> _summaryCache = {};
 
-  Future<void> loadExpenses() async {
+  DateTime? _minMonth;
+
+  DateTime _selectedMonth = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+  );
+
+  Future<void> loadExpenses({
+    DateTime? month,
+    bool forceRefresh = false,
+  }) async {
     try {
       isLoading = true;
       errorMessage = null;
       notifyListeners();
 
-      final loadedExpenses = await _getExpensesUseCase();
-      final loadedSummary = await _getExpenseSummaryUseCase();
+      await _ensureMinMonthLoaded();
+
+      final targetMonth = _clampMonth(month ?? _selectedMonth);
+      final monthKey = _monthKey(targetMonth);
+
+      _selectedMonth = targetMonth;
+
+      if (!forceRefresh &&
+          _expensesCache.containsKey(monthKey) &&
+          _summaryCache.containsKey(monthKey)) {
+        expenses = [..._expensesCache[monthKey]!]
+          ..sort((a, b) => b.date.compareTo(a.date));
+        summary = _summaryCache[monthKey];
+
+        errorMessage = null;
+        isLoading = false;
+
+        notifyListeners();
+        return;
+      }
+
+      final loadedExpenses = await _getExpensesUseCase(monthKey);
+      final loadedSummary = await _getExpenseSummaryUseCase(monthKey);
 
       expenses = [...loadedExpenses]..sort((a, b) => b.date.compareTo(a.date));
       summary = loadedSummary;
 
-      _rebuildAvailableMonths();
+      _expensesCache[monthKey] = [...expenses];
+      _summaryCache[monthKey] = loadedSummary;
     } catch (e) {
       errorMessage = _formatException(e);
     } finally {
@@ -81,21 +118,20 @@ class ExpensesController extends ChangeNotifier {
         amount: entry.amount,
         date: entry.date,
         description: entry.description,
+        odometer: entry.odometer,
         distanceKm: entry.distanceKm,
         liters: entry.liters,
         fuelType: entry.fuelType,
       );
 
-      expenses = [createdExpense, ...expenses]
-        ..sort((a, b) => b.date.compareTo(a.date));
+      _clearExpensesCache();
 
-      summary = await _getExpenseSummaryUseCase();
-
-      _rebuildAvailableMonths(
-        tryKeepMonth: DateTime(
+      await loadExpenses(
+        month: DateTime(
           createdExpense.date.year,
           createdExpense.date.month,
         ),
+        forceRefresh: true,
       );
 
       return true;
@@ -114,26 +150,16 @@ class ExpensesController extends ChangeNotifier {
       actionErrorMessage = null;
       notifyListeners();
 
-      final ExpenseEntry updatedExpense = await _updateExpenseUseCase(entry);
+      final updatedExpense = await _updateExpenseUseCase(entry);
 
-      final updatedExpenses = expenses.map((item) {
-        if (item.id == updatedExpense.id) {
-          return updatedExpense;
-        }
+      _clearExpensesCache();
 
-        return item;
-      }).toList();
-
-      updatedExpenses.sort((a, b) => b.date.compareTo(a.date));
-
-      expenses = updatedExpenses;
-      summary = await _getExpenseSummaryUseCase();
-
-      _rebuildAvailableMonths(
-        tryKeepMonth: DateTime(
+      await loadExpenses(
+        month: DateTime(
           updatedExpense.date.year,
           updatedExpense.date.month,
         ),
+        forceRefresh: true,
       );
 
       return true;
@@ -154,10 +180,12 @@ class ExpensesController extends ChangeNotifier {
 
       await _deleteExpenseUseCase(entry.id);
 
-      expenses = expenses.where((item) => item.id != entry.id).toList();
-      summary = await _getExpenseSummaryUseCase();
+      _clearExpensesCache();
 
-      _rebuildAvailableMonths();
+      await loadExpenses(
+        month: _selectedMonth,
+        forceRefresh: true,
+      );
 
       return true;
     } catch (e) {
@@ -180,31 +208,28 @@ class ExpensesController extends ChangeNotifier {
   }
 
   void previousMonth() {
-    if (_availableMonths.isEmpty) return;
+    if (!canGoToPreviousMonth) return;
 
-    if (_selectedMonthIndex < _availableMonths.length - 1) {
-      _selectedMonthIndex++;
-      notifyListeners();
-    }
+    final previousMonth = DateTime(
+      _selectedMonth.year,
+      _selectedMonth.month - 1,
+    );
+
+    loadExpenses(month: previousMonth);
   }
 
   void nextMonth() {
-    if (_availableMonths.isEmpty) return;
+    if (!canGoToNextMonth) return;
 
-    if (_selectedMonthIndex > 0) {
-      _selectedMonthIndex--;
-      notifyListeners();
-    }
+    final nextMonth = DateTime(
+      _selectedMonth.year,
+      _selectedMonth.month + 1,
+    );
+
+    loadExpenses(month: nextMonth);
   }
 
-  DateTime get focusedMonth {
-    if (_availableMonths.isEmpty) {
-      final now = DateTime.now();
-      return DateTime(now.year, now.month);
-    }
-
-    return _availableMonths[_selectedMonthIndex];
-  }
+  DateTime get focusedMonth => _selectedMonth;
 
   String get focusedMonthLabel {
     const months = [
@@ -227,10 +252,7 @@ class ExpensesController extends ChangeNotifier {
   }
 
   List<ExpenseEntry> get monthExpenses {
-    return expenses.where((entry) {
-      return entry.date.year == focusedMonth.year &&
-          entry.date.month == focusedMonth.month;
-    }).toList();
+    return expenses;
   }
 
   List<ExpenseEntry> get filteredExpenses {
@@ -238,7 +260,9 @@ class ExpensesController extends ChangeNotifier {
       return monthExpenses;
     }
 
-    return monthExpenses.where((entry) => entry.category == selectedCategory).toList();
+    return monthExpenses
+        .where((entry) => entry.category == selectedCategory)
+        .toList();
   }
 
   double get monthTotalAmount {
@@ -265,11 +289,13 @@ class ExpensesController extends ChangeNotifier {
   }
 
   bool get canGoToPreviousMonth {
-    return _selectedMonthIndex < _availableMonths.length - 1;
+    if (_minMonth == null) return false;
+
+    return _selectedMonth.isAfter(_minMonth!);
   }
 
   bool get canGoToNextMonth {
-    return _selectedMonthIndex > 0;
+    return _selectedMonth.isBefore(_currentMonth());
   }
 
   String get currentOdometerLabel {
@@ -312,41 +338,54 @@ class ExpensesController extends ChangeNotifier {
     return '${value.toStringAsFixed(1)} л/100 км';
   }
 
-  void _rebuildAvailableMonths({DateTime? tryKeepMonth}) {
-    final normalized = <DateTime>[];
+  String get selectedMonthKey => _monthKey(_selectedMonth);
 
-    for (final expense in expenses) {
-      final month = DateTime(expense.date.year, expense.date.month);
+  Future<void> _ensureMinMonthLoaded() async {
+    if (_minMonth != null) return;
 
-      final exists = normalized.any((item) => _isSameMonth(item, month));
+    final loadedMinMonth = await _getExpensesStartMonthUseCase();
 
-      if (!exists) {
-        normalized.add(month);
-      }
-    }
+    _minMonth = DateTime(
+      loadedMinMonth.year,
+      loadedMinMonth.month,
+    );
 
-    normalized.sort((a, b) => b.compareTo(a));
-
-    if (normalized.isEmpty) {
-      final now = DateTime.now();
-      normalized.add(DateTime(now.year, now.month));
-    }
-
-    _availableMonths = normalized;
-
-    if (tryKeepMonth != null) {
-      final index = _availableMonths.indexWhere(
-        (item) => _isSameMonth(item, tryKeepMonth),
-      );
-
-      _selectedMonthIndex = index >= 0 ? index : 0;
-    } else {
-      _selectedMonthIndex = 0;
+    if (_selectedMonth.isBefore(_minMonth!)) {
+      _selectedMonth = _minMonth!;
     }
   }
 
-  bool _isSameMonth(DateTime a, DateTime b) {
-    return a.year == b.year && a.month == b.month;
+  DateTime _clampMonth(DateTime month) {
+    final normalizedMonth = DateTime(month.year, month.month);
+    final currentMonth = _currentMonth();
+
+    if (_minMonth != null && normalizedMonth.isBefore(_minMonth!)) {
+      return _minMonth!;
+    }
+
+    if (normalizedMonth.isAfter(currentMonth)) {
+      return currentMonth;
+    }
+
+    return normalizedMonth;
+  }
+
+  DateTime _currentMonth() {
+    final now = DateTime.now();
+
+    return DateTime(now.year, now.month);
+  }
+
+  String _monthKey(DateTime date) {
+    final year = date.year.toString().padLeft(4, '0');
+    final month = date.month.toString().padLeft(2, '0');
+
+    return '$year-$month';
+  }
+
+  void _clearExpensesCache() {
+    _expensesCache.clear();
+    _summaryCache.clear();
   }
 
   String _formatException(Object error) {

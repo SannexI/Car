@@ -27,37 +27,78 @@ class _AddExpensePageState extends State<AddExpensePage> {
   final fuelTypeController = TextEditingController();
   final litersController = TextEditingController();
   final distanceKmController = TextEditingController();
+  final odometerController = TextEditingController();
 
   bool get isEditing => widget.initialEntry != null;
+
+  final List<String> fuelTypes = [
+    'АИ-92 - Бензин',
+    'АИ-95 - Бензин',
+    'АИ-98 - Бензин',
+    'АИ-100 - Бензин',
+    'ДТ - Дизельное топливо',
+    'Газ',
+  ];
+
+  final List<String> serviceTypes = [
+    'Замена масла',
+    'Замена фильтра(ов)',
+    'Диагностика',
+    'Шиномонтаж',
+    'Технические элементы',
+    'Свой вариант',
+  ];
+
+  final List<String> otherTypes = [
+    'Мойка',
+    'Парковка',
+    'Штраф',
+    'Импульсивная покупка',
+    'Свой вариант',
+  ];
 
   @override
   void initState() {
     super.initState();
 
     final entry = widget.initialEntry;
-
     if (entry == null) return;
 
     selectedCategory = entry.category;
 
-    if (entry.category != 'fuel') {
-      titleController.text = entry.title;
-      descriptionController.text = entry.description ?? '';
-    } else {
-      fuelTypeController.text = entry.fuelType ?? '';
+    if (entry.category == 'fuel') {
+      final normalizedFuelType = _normalizeFuelType(entry.fuelType);
+
+      selectedFuelType = normalizedFuelType;
+      fuelTypeController.text = normalizedFuelType ?? entry.fuelType ?? '';
 
       if (entry.liters != null) {
         litersController.text = _formatInputNumber(entry.liters!);
       }
 
+      if (entry.distanceKm != null) {
+        distanceKmController.text = entry.distanceKm.toString();
+      }
+
       descriptionController.text = _extractFuelNote(entry);
+    } else {
+      if (entry.category == 'service') {
+        selectedServiceType =
+            serviceTypes.contains(entry.title) ? entry.title : 'Свой вариант';
+      } else if (entry.category == 'other') {
+        selectedOtherType =
+            otherTypes.contains(entry.title) ? entry.title : 'Свой вариант';
+      }
+
+      titleController.text = entry.title;
+      descriptionController.text = entry.description ?? '';
+
+      if (entry.odometer != null) {
+        odometerController.text = entry.odometer.toString();
+      }
     }
 
     amountController.text = _formatInputNumber(entry.amount);
-
-    if (entry.distanceKm != null) {
-      distanceKmController.text = entry.distanceKm.toString();
-    }
   }
 
   @override
@@ -68,10 +109,27 @@ class _AddExpensePageState extends State<AddExpensePage> {
     fuelTypeController.dispose();
     litersController.dispose();
     distanceKmController.dispose();
+    odometerController.dispose();
     super.dispose();
   }
 
   void _handleSubmit() {
+    String finalTitle = '';
+    String? finalFuelType;
+
+    if (selectedCategory == 'fuel') {
+      finalTitle = 'Заправка';
+      finalFuelType = selectedFuelType;
+    } else if (selectedCategory == 'service') {
+      finalTitle = selectedServiceType == 'Свой вариант'
+          ? titleController.text.trim()
+          : selectedServiceType ?? '';
+    } else {
+      finalTitle = selectedOtherType == 'Свой вариант'
+          ? titleController.text.trim()
+          : selectedOtherType ?? '';
+    }
+
     final amount = _parseDouble(amountController.text);
 
     if (amount == null || amount <= 0) {
@@ -79,75 +137,60 @@ class _AddExpensePageState extends State<AddExpensePage> {
       return;
     }
 
-    final distanceKmText = distanceKmController.text.trim();
-    final distanceKm =
-        distanceKmText.isEmpty ? null : int.tryParse(distanceKmText);
-
-    if (distanceKmText.isNotEmpty && (distanceKm == null || distanceKm < 0)) {
-      _showMessage('Введите корректный пробег');
+    if (finalTitle.isEmpty && selectedCategory != 'fuel') {
+      _showMessage('Укажите название расхода');
       return;
     }
 
-    const fuelTypes = [
-      'АИ-92 - Бензин',
-      'АИ-95 - Бензин',
-      'АИ-100 - Бензин',
-      'ДТ - дизельное Топливо',
-      'Газ',
-    ];
+    if (selectedCategory == 'fuel' &&
+        (finalFuelType == null || finalFuelType.isEmpty)) {
+      _showMessage('Выберите тип топлива');
+      return;
+    }
 
-    const serviceTypes = [
-      'Замена масла',
-      'Замена фильтра(ов)',
-      'Диагностика',
-      'Шиномонтаж',
-      'Технические элементы (Ходовая, Электрическая, Электронная, Двигатель)'
-    ];
+    final distanceKmText = distanceKmController.text.trim();
+    final odometerText = odometerController.text.trim();
 
-    const otherTypes = [
-      'Мойка',
-      'Парковка',
-      'Штраф',
-      'Прочее',
-      'Импульсивная покупка'
-    ];
+    final int? distanceKm =
+        selectedCategory == 'fuel' && distanceKmText.isNotEmpty
+            ? int.tryParse(distanceKmText)
+            : null;
 
-    String title;
-    String? description;
+    final int? odometer =
+        selectedCategory != 'fuel' && odometerText.isNotEmpty
+            ? int.tryParse(odometerText)
+            : null;
+
+    if (selectedCategory == 'fuel' &&
+        distanceKmText.isNotEmpty &&
+        (distanceKm == null || distanceKm < 0)) {
+      _showMessage('Введите корректный пробег с последней заправки');
+      return;
+    }
+
+    if (selectedCategory != 'fuel' &&
+        odometerText.isNotEmpty &&
+        (odometer == null || odometer <= 0)) {
+      _showMessage('Введите корректный пробег на момент ТО');
+      return;
+    }
+
     double? litersValue;
-    String? fuelTypeValue;
+    String? description;
 
     if (selectedCategory == 'fuel') {
-      title = 'Заправка';
-
-      final fuelType = fuelTypeController.text.trim();
-      final litersText = litersController.text.trim();
-      final note = descriptionController.text.trim();
-
-      if (fuelType.isEmpty) {
-        _showMessage('Укажите тип топлива');
-        return;
-      }
-
-      litersValue = _parseDouble(litersText);
+      litersValue = _parseDouble(litersController.text);
 
       if (litersValue == null || litersValue <= 0) {
         _showMessage('Введите корректный литраж');
         return;
       }
 
-      fuelTypeValue = fuelType;
+      final note = descriptionController.text.trim();
+      final baseDesc = '$finalFuelType (${_formatNumber(litersValue)} л)';
 
-      final baseDescription = '$fuelType (${_formatNumber(litersValue)} л)';
-      description = note.isEmpty ? baseDescription : '$baseDescription • $note';
+      description = note.isEmpty ? baseDesc : '$baseDesc • $note';
     } else {
-      title = titleController.text.trim();
-
-      if (title.isEmpty) {
-        _showMessage('Заполните название');
-        return;
-      }
-
       final note = descriptionController.text.trim();
       description = note.isEmpty ? null : note;
     }
@@ -156,14 +199,14 @@ class _AddExpensePageState extends State<AddExpensePage> {
       id: widget.initialEntry?.id ??
           DateTime.now().millisecondsSinceEpoch.toString(),
       category: selectedCategory,
-      title: title,
+      title: finalTitle,
       amount: amount,
       date: widget.initialEntry?.date ?? DateTime.now(),
       description: description,
-      odometer: widget.initialEntry?.odometer,
+      odometer: odometer,
       distanceKm: distanceKm,
       liters: litersValue,
-      fuelType: fuelTypeValue,
+      fuelType: finalFuelType,
     );
 
     Navigator.pop(context, entry);
@@ -174,48 +217,82 @@ class _AddExpensePageState extends State<AddExpensePage> {
   }
 
   String _formatInputNumber(double value) {
-    if (value % 1 == 0) {
-      return value.toInt().toString();
-    }
-
-    return value.toString();
+    return value % 1 == 0 ? value.toInt().toString() : value.toString();
   }
 
   String _formatNumber(double value) {
-    if (value % 1 == 0) {
-      return value.toInt().toString();
+    return value % 1 == 0
+        ? value.toInt().toString()
+        : value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
+  String? _normalizeFuelType(String? value) {
+    final rawValue = value?.trim();
+
+    if (rawValue == null || rawValue.isEmpty) {
+      return null;
     }
 
-    return value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+    if (fuelTypes.contains(rawValue)) {
+      return rawValue;
+    }
+
+    final normalized = rawValue
+        .toLowerCase()
+        .replaceAll('ё', 'е')
+        .replaceAll(RegExp(r'[-,]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+
+    if (normalized.contains('аи 92')) {
+      return 'АИ-92 - Бензин';
+    }
+
+    if (normalized.contains('аи 95')) {
+      return 'АИ-95 - Бензин';
+    }
+
+    if (normalized.contains('аи 98')) {
+      return 'АИ-98 - Бензин';
+    }
+
+    if (normalized.contains('аи 100')) {
+      return 'АИ-100 - Бензин';
+    }
+
+    if (normalized.contains('дт') || normalized.contains('дизель')) {
+      return 'ДТ - Дизельное топливо';
+    }
+
+    if (normalized.contains('газ')) {
+      return 'Газ';
+    }
+
+    return null;
   }
 
   String _extractFuelNote(ExpenseEntry entry) {
-    final description = entry.description?.trim();
+    final desc = entry.description?.trim() ?? '';
 
-    if (description == null || description.isEmpty) {
-      return '';
+    final rawFuelType = entry.fuelType;
+    final normalizedFuelType = _normalizeFuelType(entry.fuelType);
+
+    final possibleBases = <String>[
+      if (rawFuelType != null && rawFuelType.isNotEmpty)
+        '$rawFuelType (${_formatNumber(entry.liters ?? 0)} л)',
+      if (normalizedFuelType != null && normalizedFuelType.isNotEmpty)
+        '$normalizedFuelType (${_formatNumber(entry.liters ?? 0)} л)',
+    ];
+
+    for (final base in possibleBases) {
+      if (desc == base) return '';
+
+      if (desc.startsWith('$base • ')) {
+        return desc.substring('$base • '.length);
+      }
     }
 
-    final fuelType = entry.fuelType?.trim();
-    final liters = entry.liters;
-
-    if (fuelType == null || fuelType.isEmpty || liters == null) {
-      return description;
-    }
-
-    final baseDescription = '$fuelType (${_formatNumber(liters)} л)';
-
-    if (description == baseDescription) {
-      return '';
-    }
-
-    final prefix = '$baseDescription • ';
-
-    if (description.startsWith(prefix)) {
-      return description.substring(prefix.length);
-    }
-
-    return description;
+    return desc;
   }
 
   void _showMessage(String message) {
@@ -227,40 +304,11 @@ class _AddExpensePageState extends State<AddExpensePage> {
   }
 
   String _sectionTitle() {
-    switch (selectedCategory) {
-      case 'fuel':
-        return 'Заправка';
-      case 'service':
-        return 'Техобслуживание';
-      case 'parts':
-        return 'Запчасти';
-      default:
-        return 'Прочее';
-    }
-  }
+    if (selectedCategory == 'fuel') return 'Заправка';
+    if (selectedCategory == 'service') return 'Техобслуживание';
+    if (selectedCategory == 'parts') return 'Запчасти';
 
-  String _titleHint() {
-    switch (selectedCategory) {
-      case 'service':
-        return 'Что делали?';
-      case 'parts':
-        return 'Какая запчасть?';
-      default:
-        return 'Название расхода';
-    }
-  }
-
-  String _descriptionHint() {
-    switch (selectedCategory) {
-      case 'fuel':
-        return 'Заметка, например: полный бак / АЗС / город';
-      case 'service':
-        return 'Детали работ';
-      case 'parts':
-        return 'Детали / артикул / магазин';
-      default:
-        return 'Детали / описание';
-    }
+    return 'Прочее';
   }
 
   void _selectCategory(String category) {
@@ -302,23 +350,16 @@ class _AddExpensePageState extends State<AddExpensePage> {
                         AddExpenseTypeTile(
                           icon: Icons.local_gas_station_outlined,
                           title: 'Заправка',
-                          subtitle: 'Топливо, стоимость, литры, пробег',
+                          subtitle: 'Топливо, литры, пробег',
                           isSelected: selectedCategory == 'fuel',
                           onTap: () => _selectCategory('fuel'),
                         ),
                         AddExpenseTypeTile(
                           icon: Icons.build_outlined,
                           title: 'Техобслуживание',
-                          subtitle: 'Масло, жидкости, фильтры и стоимость',
+                          subtitle: 'Масло, фильтры, работы',
                           isSelected: selectedCategory == 'service',
                           onTap: () => _selectCategory('service'),
-                        ),
-                        AddExpenseTypeTile(
-                          icon: Icons.car_repair_outlined,
-                          title: 'Запчасти',
-                          subtitle: 'Наименование запчасти и её стоимость',
-                          isSelected: selectedCategory == 'parts',
-                          onTap: () => _selectCategory('parts'),
                         ),
                         AddExpenseTypeTile(
                           icon: Icons.more_horiz_rounded,
@@ -337,47 +378,6 @@ class _AddExpensePageState extends State<AddExpensePage> {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(10, 16, 16, 16),
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(18),
-        ),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0xFF1C2230),
-            Color(0xFF13294E),
-          ],
-        ),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(
-              Icons.arrow_back,
-              color: Colors.white,
-            ),
-          ),
-          Expanded(
-            child: Text(
-              isEditing ? 'Редактировать расход' : 'Добавить расход',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -403,9 +403,11 @@ class _AddExpensePageState extends State<AddExpensePage> {
           ),
           const SizedBox(height: 14),
           if (selectedCategory == 'fuel') ...[
-            _field(
-              controller: fuelTypeController,
-              hint: 'Тип топлива, например: АИ-95',
+            _dropdownField(
+              hint: 'Тип топлива',
+              value: selectedFuelType,
+              items: fuelTypes,
+              onChange: (val) => setState(() => selectedFuelType = val),
             ),
             const SizedBox(height: 10),
             _field(
@@ -418,89 +420,131 @@ class _AddExpensePageState extends State<AddExpensePage> {
             const SizedBox(height: 10),
             _field(
               controller: distanceKmController,
-              hint: 'Добавить пробег, км',
+              hint: 'Пробег с последней заправки, км',
               keyboardType: TextInputType.number,
             ),
-            const SizedBox(height: 10),
-            _field(
-              controller: amountController,
-              hint: 'Стоимость',
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
+          ] else if (selectedCategory == 'service') ...[
+            _dropdownField(
+              hint: 'Что обслуживали?',
+              value: selectedServiceType,
+              items: serviceTypes,
+              onChange: (val) => setState(() => selectedServiceType = val),
             ),
+            if (selectedServiceType == 'Свой вариант') ...[
+              const SizedBox(height: 10),
+              _field(
+                controller: titleController,
+                hint: 'Название работ',
+              ),
+            ],
             const SizedBox(height: 10),
             _field(
-              controller: descriptionController,
-              hint: _descriptionHint(),
-              maxLines: 2,
+              controller: odometerController,
+              hint: 'Пробег на момент ТО, км',
+              keyboardType: TextInputType.number,
             ),
           ] else ...[
-            _field(
-              controller: titleController,
-              hint: _titleHint(),
+            _dropdownField(
+              hint: 'Категория расхода',
+              value: selectedOtherType,
+              items: otherTypes,
+              onChange: (val) => setState(() => selectedOtherType = val),
             ),
-            const SizedBox(height: 10),
-            _field(
-              controller: descriptionController,
-              hint: _descriptionHint(),
-              maxLines: 2,
-            ),
-            const SizedBox(height: 10),
-            _field(
-              controller: distanceKmController,
-              hint: 'Добавить пробег, км',
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 10),
-            _field(
-              controller: amountController,
-              hint: 'Стоимость',
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+            if (selectedOtherType == 'Свой вариант') ...[
+              const SizedBox(height: 10),
+              _field(
+                controller: titleController,
+                hint: 'Введите название',
               ),
-            ),
+            ],
           ],
+          const SizedBox(height: 10),
+          _field(
+            controller: amountController,
+            hint: 'Стоимость',
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _field(
+            controller: descriptionController,
+            hint: 'Заметка / описание',
+            maxLines: 2,
+          ),
           const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            height: 46,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFF1A1F6C),
-                    Color(0xFF2D3CFF),
-                    Color(0xFF1A1F6C),
-                  ],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF2D3CFF).withOpacity(0.18),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: ElevatedButton(
-                onPressed: _handleSubmit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                  shadowColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                child: Text(
-                  isEditing ? 'Сохранить' : 'Добавить',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+          _buildSubmitButton(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubmitButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 46,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          gradient: const LinearGradient(
+            colors: [
+              Color(0xFF1A1F6C),
+              Color(0xFF2D3CFF),
+              Color(0xFF1A1F6C),
+            ],
+          ),
+        ),
+        child: ElevatedButton(
+          onPressed: _handleSubmit,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.transparent,
+            shadowColor: Colors.transparent,
+          ),
+          child: Text(
+            isEditing ? 'Сохранить' : 'Добавить',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: 16,
+        horizontal: 10,
+      ),
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(18),
+        ),
+        gradient: LinearGradient(
+          colors: [
+            Color(0xFF1C2230),
+            Color(0xFF13294E),
+          ],
+        ),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(
+              Icons.arrow_back,
+              color: Colors.white,
+            ),
+          ),
+          SizedBox(width: 10),
+          Text(
+            isEditing ? 'Редактировать расход' : 'Добавить расход',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -518,16 +562,16 @@ class _AddExpensePageState extends State<AddExpensePage> {
       controller: controller,
       keyboardType: keyboardType,
       maxLines: maxLines,
-      style: const TextStyle(color: Colors.white),
+      style: const TextStyle(
+        color: Colors.white,
+      ),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: Colors.white38),
+        hintStyle: const TextStyle(
+          color: Colors.white38,
+        ),
         filled: true,
         fillColor: const Color(0xFF101010),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
-        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
@@ -542,31 +586,34 @@ class _AddExpensePageState extends State<AddExpensePage> {
     required List<String> items,
     required ValueChanged<String?> onChange,
   }) {
+    final safeValue = value != null && items.contains(value) ? value : null;
+
     return DropdownButtonFormField<String>(
-      value: value,
+      value: safeValue,
       dropdownColor: const Color(0xFF1A1C20),
-      iconEnabledColor: Colors.white54,
+      style: const TextStyle(
+        color: Colors.white,
+      ),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: Colors.white38),
+        hintStyle: const TextStyle(
+          color: Colors.white38,
+        ),
         filled: true,
         fillColor: const Color(0xFF101010),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
-        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
       ),
-      style: const TextStyle(color: Colors.white),
-      items: items.map((item) {
-        return DropdownMenuItem<String>(
-          value: item,
-          child: Text(item),
-        );
-      }).toList(),
+      items: items
+          .map(
+            (e) => DropdownMenuItem(
+              value: e,
+              child: Text(e),
+            ),
+          )
+          .toList(),
       onChanged: onChange,
     );
   }

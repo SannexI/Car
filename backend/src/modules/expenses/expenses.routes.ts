@@ -8,7 +8,9 @@ expensesRoutes.use(authMiddleware);
 
 expensesRoutes.get('/', expensesController.getExpenses);
 expensesRoutes.post('/', expensesController.createExpense);
+
 expensesRoutes.get('/summary', expensesController.getSummary);
+expensesRoutes.get('/meta', expensesController.getMeta);
 
 expensesRoutes.get('/:id', expensesController.getExpenseById);
 expensesRoutes.patch('/:id', expensesController.updateExpense);

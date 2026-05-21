@@ -6,7 +6,7 @@ class GetExpensesUseCase {
 
   GetExpensesUseCase(this.repository);
 
-  Future<List<ExpenseEntry>> call() {
-    return repository.getExpenses();
+  Future<List<ExpenseEntry>> call(String month) {
+    return repository.getExpenses(month: month);
   }
 }

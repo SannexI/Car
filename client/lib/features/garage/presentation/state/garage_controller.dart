@@ -27,28 +27,19 @@ class GarageController extends ChangeNotifier {
             createVehicleUseCase ?? CreateVehicleUseCase(GarageRepositoryImpl());
 
   bool isLoading = false;
+  bool isSummaryLoading = false;
+
   String? errorMessage;
 
   GarageSummary? _summary;
   final List<Vehicle> _vehicles = [];
 
   int _selectedVehicleIndex = 0;
-  int _selectedExpenseIndex = 0;
 
-  final List<GarageExpensePeriod> _expensePeriods = const [
-    GarageExpensePeriod(
-      label: 'Март 2026',
-      amount: 0,
-    ),
-    GarageExpensePeriod(
-      label: 'Февраль 2026',
-      amount: 0,
-    ),
-    GarageExpensePeriod(
-      label: 'Январь 2026',
-      amount: 0,
-    ),
-  ];
+  DateTime _selectedExpenseMonth = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+  );
 
   GarageSummary? get summary => _summary;
 
@@ -69,23 +60,23 @@ class GarageController extends ChangeNotifier {
   int get selectedVehicleIndex => _selectedVehicleIndex;
 
   double get currentExpenseAmount {
-    if (_expensePeriods.isEmpty) {
-      return 0;
-    }
-
-    return _expensePeriods[_selectedExpenseIndex].amount;
+    return _summary?.monthlyExpenses ?? 0;
   }
 
   String get currentExpenseMonthLabel {
-    if (_expensePeriods.isEmpty) {
-      return 'Нет данных';
-    }
-
-    return _expensePeriods[_selectedExpenseIndex].label;
+    return _summary?.monthlyExpensesLabel ??
+        _expenseMonthLabel(_selectedExpenseMonth);
   }
 
   String get currentVehiclePhotoPath {
     return vehicleAssetPathByKey(vehicle?.photoKey);
+  }
+
+  bool get canGoToNextExpensePeriod {
+    final now = DateTime.now();
+    final currentMonth = DateTime(now.year, now.month);
+
+    return _selectedExpenseMonth.isBefore(currentMonth);
   }
 
   Future<void> loadGarage() async {
@@ -95,16 +86,17 @@ class GarageController extends ChangeNotifier {
       notifyListeners();
 
       final loadedVehicle = await _getPrimaryVehicleUseCase();
-      final loadedSummary = await _getGarageSummaryUseCase();
-
-      _summary = loadedSummary;
 
       _vehicles
         ..clear()
         ..add(loadedVehicle);
 
       _selectedVehicleIndex = 0;
-      _selectedExpenseIndex = 0;
+
+      _summary = await _getGarageSummaryUseCase(
+        vehicleId: loadedVehicle.id,
+        month: _monthKey(_selectedExpenseMonth),
+      );
     } catch (e) {
       final message = _formatException(e);
 
@@ -112,7 +104,6 @@ class GarageController extends ChangeNotifier {
         _vehicles.clear();
         _summary = null;
         _selectedVehicleIndex = 0;
-        _selectedExpenseIndex = 0;
         errorMessage = null;
       } else {
         errorMessage = message;
@@ -168,6 +159,7 @@ class GarageController extends ChangeNotifier {
       _selectedVehicleIndex = _vehicles.length - 1;
     }
 
+    _reloadSummaryForCurrentVehicle();
     notifyListeners();
   }
 
@@ -177,29 +169,36 @@ class GarageController extends ChangeNotifier {
     }
 
     _selectedVehicleIndex = (_selectedVehicleIndex + 1) % _vehicles.length;
+
+    _reloadSummaryForCurrentVehicle();
     notifyListeners();
   }
 
   void previousExpensePeriod() {
-    if (_expensePeriods.isEmpty) {
-      return;
-    }
+    final previousMonth = DateTime(
+      _selectedExpenseMonth.year,
+      _selectedExpenseMonth.month - 1,
+    );
 
-    _selectedExpenseIndex--;
+    _selectedExpenseMonth = previousMonth;
 
-    if (_selectedExpenseIndex < 0) {
-      _selectedExpenseIndex = _expensePeriods.length - 1;
-    }
-
+    _reloadSummaryForCurrentVehicle();
     notifyListeners();
   }
 
   void nextExpensePeriod() {
-    if (_expensePeriods.isEmpty) {
+    if (!canGoToNextExpensePeriod) {
       return;
     }
 
-    _selectedExpenseIndex = (_selectedExpenseIndex + 1) % _expensePeriods.length;
+    final nextMonth = DateTime(
+      _selectedExpenseMonth.year,
+      _selectedExpenseMonth.month + 1,
+    );
+
+    _selectedExpenseMonth = nextMonth;
+
+    _reloadSummaryForCurrentVehicle();
     notifyListeners();
   }
 
@@ -224,17 +223,62 @@ class GarageController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> refreshGarage() async {
+    await loadGarage();
+  }
+
+  Future<void> _reloadSummaryForCurrentVehicle() async {
+    final currentVehicle = vehicle;
+
+    if (currentVehicle == null) {
+      return;
+    }
+
+    try {
+      isSummaryLoading = true;
+      errorMessage = null;
+      notifyListeners();
+
+      _summary = await _getGarageSummaryUseCase(
+        vehicleId: currentVehicle.id,
+        month: _monthKey(_selectedExpenseMonth),
+      );
+    } catch (e) {
+      errorMessage = _formatException(e);
+    } finally {
+      isSummaryLoading = false;
+      notifyListeners();
+    }
+  }
+
+  String _monthKey(DateTime date) {
+    final year = date.year.toString().padLeft(4, '0');
+    final month = date.month.toString().padLeft(2, '0');
+
+    return '$year-$month';
+  }
+
+  String _expenseMonthLabel(DateTime date) {
+    const months = [
+      '',
+      'Январь',
+      'Февраль',
+      'Март',
+      'Апрель',
+      'Май',
+      'Июнь',
+      'Июль',
+      'Август',
+      'Сентябрь',
+      'Октябрь',
+      'Ноябрь',
+      'Декабрь',
+    ];
+
+    return '${months[date.month]} ${date.year}';
+  }
+
   String _formatException(Object error) {
     return error.toString().replaceFirst('Exception: ', '');
   }
-}
-
-class GarageExpensePeriod {
-  final String label;
-  final double amount;
-
-  const GarageExpensePeriod({
-    required this.label,
-    required this.amount,
-  });
 }

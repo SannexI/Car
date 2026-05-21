@@ -130,7 +130,6 @@ class _GaragePageState extends State<GaragePage> {
                     GarageSummaryCard.maintenance(
                       title: summary.plannedServiceTitle,
                       subtitle: summary.plannedServiceSubtitle,
-                      onEditTap: _openCalendar,
                       onOpenTap: _openCalendar,
                     ),
                     const SizedBox(height: 12),
