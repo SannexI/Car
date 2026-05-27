@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 
 import { prisma } from '../../prisma';
 import { AppError } from '../../shared/errors/app-error';
+import { notificationGeneratorService } from '../notifications/notification-generator.service';
 
 import {
   CreateExpenseDto,
@@ -367,7 +368,20 @@ class ExpensesService {
       });
     }
 
-    return toExpenseDto(expense);
+    const expenseDto = toExpenseDto(expense);
+
+    void notificationGeneratorService
+    .notifyExpenseCreated({
+      userId,
+      expenseId: expense.id,
+      title: expenseDto.title,
+      amount: expenseDto.amount,
+    })
+    .catch((error) => {
+      console.error('[notification:expense:create]', error);
+    });
+
+    return expenseDto;
   }
 
   async updateExpense(

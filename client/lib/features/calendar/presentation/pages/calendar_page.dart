@@ -1,5 +1,6 @@
 import 'package:client/shared/widgets/drawer/app_drawer.dart';
 import 'package:flutter/material.dart';
+import 'dart:async';
 
 import '../../../../shared/widgets/bottom_bar/app_bottom_bar.dart';
 import '../../../expenses/presentation/pages/expenses_page.dart';
@@ -8,6 +9,7 @@ import '../../domain/entities/calendar_event.dart';
 import '../state/calendar_controller.dart';
 import '../widgets/calendar_event_list.dart';
 import '../widgets/calendar_grid.dart';
+import '../../../../shared/events/app_refresh_bus.dart';
 
 class CalendarPage extends StatefulWidget {
   const CalendarPage({super.key});
@@ -18,6 +20,9 @@ class CalendarPage extends StatefulWidget {
 
 class _CalendarPageState extends State<CalendarPage> {
   final CalendarController _controller = CalendarController();
+
+  StreamSubscription<void>? _calendarChangedSubscription;
+  int _handledCalendarRevision = 0;
 
   static const String _customOption = 'Свой вариант';
 
@@ -30,13 +35,33 @@ class _CalendarPageState extends State<CalendarPage> {
   @override
   void initState() {
     super.initState();
+
+    _handledCalendarRevision = AppRefreshBus.calendarRevision;
     _controller.loadCalendar();
+
+    _calendarChangedSubscription =
+    AppRefreshBus.calendarChangedStream.listen((_) {
+      _handleCalendarChanged();
+    });
   }
 
   @override
   void dispose() {
+    _calendarChangedSubscription?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _handleCalendarChanged() {
+    if(!mounted) {
+      return;
+    }
+    if (_handledCalendarRevision == AppRefreshBus.calendarRevision) {
+      return;
+    }
+    _handledCalendarRevision = AppRefreshBus.calendarRevision;
+
+    _controller.loadCalendar();
   }
 
   List<String> _templatesForType(String type) {

@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/units/app_unit_formatter.dart';
+import '../../../../core/units/app_unit_system_controller.dart';
 import '../../domain/entities/expense_entry.dart';
 
 class ExpenseGraphCard extends StatefulWidget {
@@ -23,180 +26,213 @@ class _ExpenseGraphCardState extends State<ExpenseGraphCard> {
 
   @override
   Widget build(BuildContext context) {
-    final points = _buildPoints(widget.entries);
+    return AnimatedBuilder(
+      animation: AppUnitSystemController.instance,
+      builder: (context, _) {
+        final points = _buildPoints(widget.entries);
 
-    final totalAmount = widget.entries.fold<double>(
-      0,
-      (sum, item) => sum + item.amount,
-    );
+        final totalAmount = widget.entries.fold<double>(
+          0,
+          (sum, item) => sum + item.amount,
+        );
 
-    final totalLiters = widget.entries.fold<double>(
-      0,
-      (sum, item) => sum + (item.liters ?? 0),
-    );
+        final totalLiters = widget.entries.fold<double>(
+          0,
+          (sum, item) => sum + (item.liters ?? 0),
+        );
 
-    final totalDistanceKm = widget.entries.fold<int>(
-      0,
-      (sum, item) => sum + (item.distanceKm ?? 0),
-    );
+        final totalDistanceKm = widget.entries.fold<int>(
+          0,
+          (sum, item) => sum + (item.distanceKm ?? 0),
+        );
 
-    final averageConsumption = totalDistanceKm > 0 && totalLiters > 0
-        ? totalLiters / totalDistanceKm * 100
-        : null;
+        final averageConsumption = totalDistanceKm > 0 && totalLiters > 0
+            ? totalLiters / totalDistanceKm * 100
+            : null;
 
-    if (selectedPointIndex != null && selectedPointIndex! >= points.length) {
-      selectedPointIndex = null;
-    }
+        if (selectedPointIndex != null &&
+            selectedPointIndex! >= points.length) {
+          selectedPointIndex = null;
+        }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1C20),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: Colors.white.withOpacity(0.04),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${widget.title}:',
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
+        final theme = Theme.of(context);
+        final colors = theme.colorScheme;
+        final isDark = theme.brightness == Brightness.dark;
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkCard :  AppColors.lightCard,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isDark
+                  ? Colors.white.withOpacity(0.045)
+                  : AppColors.lightBorder,
             ),
           ),
-          const SizedBox(height: 12),
-          if (points.isEmpty)
-            const SizedBox(
-              height: 220,
-              child: Center(
-                child: Text(
-                  'Нет данных для построения графика',
-                  style: TextStyle(
-                    color: Colors.white54,
-                    fontSize: 13,
-                  ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${widget.title}:',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurface.withOpacity(isDark ? 0.78 : 0.72),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            )
-          else
-            SizedBox(
-              height: 250,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final metrics = _ChartMetrics(
-                    size: Size(
-                      constraints.maxWidth,
-                      constraints.maxHeight,
-                    ),
-                    points: points,
-                  );
-
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned.fill(
-                        child: CustomPaint(
-                          painter: _ExpenseGraphPainter(
-                            points: points,
-                            selectedIndex: selectedPointIndex,
-                          ),
-                        ),
+              const SizedBox(height: 12),
+              if (points.isEmpty)
+                SizedBox(
+                  height: 220,
+                  child: Center(
+                    child: Text(
+                      'Нет данных для построения графика',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurface.withOpacity(0.54),
+                        fontSize: 13,
                       ),
-                      ...List.generate(points.length, (index) {
-                        final offset = metrics.pointOffset(index);
+                    ),
+                  ),
+                )
+              else
+                SizedBox(
+                  height: 250,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final size = Size(
+                        constraints.maxWidth,
+                        constraints.maxHeight,
+                      );
 
-                        return Positioned(
-                          left: offset.dx - 18,
-                          top: offset.dy - 18,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.translucent,
-                            onTap: () {
-                              setState(() {
-                                selectedPointIndex =
-                                    selectedPointIndex == index ? null : index;
-                              });
-                            },
-                            child: SizedBox(
-                              width: 36,
-                              height: 36,
-                              child: Center(
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 160),
-                                  width: selectedPointIndex == index ? 14 : 10,
-                                  height: selectedPointIndex == index ? 14 : 10,
-                                  decoration: BoxDecoration(
-                                    color: selectedPointIndex == index
-                                        ? const Color(0xFF8EA2FF)
-                                        : Colors.white,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: const Color(0xFF4A4DFF),
-                                      width: 2,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(0xFF4A4DFF)
-                                            .withOpacity(0.45),
-                                        blurRadius: 12,
-                                        spreadRadius: 1,
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                      final metrics = _ChartMetrics(
+                        size: size,
+                        points: points,
+                      );
+
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned.fill(
+                            child: CustomPaint(
+                              painter: _ExpenseGraphPainter(
+                                points: points,
+                                selectedIndex: selectedPointIndex,
+                                lineColor: const Color(0xFF4A4DFF),
+                                fillColor: const Color(0xFF4A4DFF),
+                                pointColor: const Color(0xFF6F6AFF),
+                                gridColor: isDark
+                                    ? Colors.white.withOpacity(0.06)
+                                    : colors.onSurface.withOpacity(0.10),
+                                axisColor: isDark
+                                    ? Colors.white.withOpacity(0.14)
+                                    : colors.onSurface.withOpacity(0.18),
+                                axisTextColor: isDark
+                                    ? Colors.white.withOpacity(0.48)
+                                    : colors.onSurface.withOpacity(0.52),
                               ),
                             ),
                           ),
-                        );
-                      }),
-                      if (selectedPointIndex != null)
-                        _GraphTooltip(
-                          point: points[selectedPointIndex!],
-                          pointOffset: metrics.pointOffset(selectedPointIndex!),
-                          maxWidth: constraints.maxWidth,
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _InfoChip(
-                label: 'Операций',
-                value: '${widget.entries.length}',
-              ),
-              _InfoChip(
-                label: 'Сумма',
-                value: '${totalAmount.toStringAsFixed(0)} ₽',
-              ),
-              _InfoChip(
-                label: 'Пробег',
-                value: totalDistanceKm <= 0 ? '—' : '$totalDistanceKm км',
-              ),
-              _InfoChip(
-                label: 'Топливо',
-                value: totalLiters <= 0
-                    ? '—'
-                    : '${_formatDouble(totalLiters)} л',
-              ),
-              _InfoChip(
-                label: 'Средний',
-                value: averageConsumption == null
-                    ? '—'
-                    : '${averageConsumption.toStringAsFixed(1)} л/100 км',
+                          ...List.generate(points.length, (index) {
+                            final offset = metrics.pointOffset(index);
+                            final isSelected = selectedPointIndex == index;
+
+                            return Positioned(
+                              left: offset.dx - 18,
+                              top: offset.dy - 18,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.translucent,
+                                onTap: () {
+                                  setState(() {
+                                    selectedPointIndex =
+                                        isSelected ? null : index;
+                                  });
+                                },
+                                child: SizedBox(
+                                  width: 36,
+                                  height: 36,
+                                  child: Center(
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 160),
+                                      width: isSelected ? 14 : 10,
+                                      height: isSelected ? 14 : 10,
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? Colors.white
+                                            : const Color(0xFF6F6AFF),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: const Color(0xFF4A4DFF),
+                                          width: 2,
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: const Color(0xFF4A4DFF)
+                                                .withOpacity(0.45),
+                                            blurRadius: 12,
+                                            spreadRadius: 1,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                          if (selectedPointIndex != null)
+                            _GraphTooltip(
+                              point: points[selectedPointIndex!],
+                              pointOffset:
+                                  metrics.pointOffset(selectedPointIndex!),
+                              maxWidth: constraints.maxWidth,
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _InfoChip(
+                    label: 'Операций',
+                    value: '${widget.entries.length}',
+                  ),
+                  _InfoChip(
+                    label: 'Сумма',
+                    value: AppUnitFormatter.amountRub(totalAmount),
+                  ),
+                  _InfoChip(
+                    label: 'Пробег',
+                    value: totalDistanceKm <= 0
+                        ? '—'
+                        : AppUnitFormatter.distanceKm(totalDistanceKm),
+                  ),
+                  _InfoChip(
+                    label: 'Топливо',
+                    value: totalLiters <= 0
+                        ? '—'
+                        : AppUnitFormatter.volumeLiters(totalLiters),
+                  ),
+                  _InfoChip(
+                    label: 'Средний расход',
+                    value: averageConsumption == null
+                        ? '—'
+                        : AppUnitFormatter.fuelConsumptionLitersPer100Km(
+                            averageConsumption,
+                          ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -224,14 +260,6 @@ class _ExpenseGraphCardState extends State<ExpenseGraphCard> {
       );
     }).toList();
   }
-
-  static String _formatDouble(double value) {
-    if (value % 1 == 0) {
-      return value.toInt().toString();
-    }
-
-    return value.toStringAsFixed(1);
-  }
 }
 
 class _ExpenseGraphPoint {
@@ -250,7 +278,7 @@ class _ChartMetrics {
   final Size size;
   final List<_ExpenseGraphPoint> points;
 
-  static const double leftPadding = 48;
+  static const double leftPadding = 56;
   static const double rightPadding = 16;
   static const double topPadding = 18;
   static const double bottomPadding = 34;
@@ -261,10 +289,12 @@ class _ChartMetrics {
   });
 
   double get maxAmount {
-    final rawMax = points.map((point) => point.amount).fold<double>(0, math.max);
+    final double rawMax = points
+        .map((point) => point.amount)
+        .fold<double>(0.0, math.max);
 
     if (rawMax <= 0) {
-      return 1;
+      return 1000;
     }
 
     return _niceMax(rawMax);
@@ -310,10 +340,22 @@ class _ChartMetrics {
 class _ExpenseGraphPainter extends CustomPainter {
   final List<_ExpenseGraphPoint> points;
   final int? selectedIndex;
+  final Color lineColor;
+  final Color fillColor;
+  final Color pointColor;
+  final Color gridColor;
+  final Color axisColor;
+  final Color axisTextColor;
 
   _ExpenseGraphPainter({
     required this.points,
     required this.selectedIndex,
+    required this.lineColor,
+    required this.fillColor,
+    required this.pointColor,
+    required this.gridColor,
+    required this.axisColor,
+    required this.axisTextColor,
   });
 
   @override
@@ -327,11 +369,11 @@ class _ExpenseGraphPainter extends CustomPainter {
     final maxAmount = metrics.maxAmount;
 
     final gridPaint = Paint()
-      ..color = Colors.white.withOpacity(0.06)
+      ..color = gridColor
       ..strokeWidth = 1;
 
     final axisPaint = Paint()
-      ..color = Colors.white.withOpacity(0.16)
+      ..color = axisColor
       ..strokeWidth = 1.2;
 
     for (var i = 0; i <= 4; i++) {
@@ -392,20 +434,46 @@ class _ExpenseGraphPainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          const Color(0xFF4A4DFF).withOpacity(0.24),
-          const Color(0xFF4A4DFF).withOpacity(0),
+          fillColor.withOpacity(0.24),
+          fillColor.withOpacity(0),
         ],
       ).createShader(rect);
 
     canvas.drawPath(fillPath, fillPaint);
 
     final linePaint = Paint()
-      ..color = const Color(0xFF4A4DFF)
+      ..color = lineColor
       ..strokeWidth = 3
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
 
     canvas.drawPath(path, linePaint);
+
+    for (var i = 0; i < points.length; i++) {
+      final offset = metrics.pointOffset(i);
+      final isSelected = selectedIndex == i;
+
+      final glowPaint = Paint()
+        ..color = pointColor.withOpacity(isSelected ? 0.28 : 0.16)
+        ..style = PaintingStyle.fill;
+
+      canvas.drawCircle(
+        offset,
+        isSelected ? 10 : 7,
+        glowPaint,
+      );
+
+      final pointPaint = Paint()
+        ..color = isSelected ? Colors.white : pointColor
+        ..style = PaintingStyle.fill;
+
+      canvas.drawCircle(
+        offset,
+        isSelected ? 5 : 4,
+        pointPaint,
+      );
+    }
 
     if (selectedIndex != null && selectedIndex! < points.length) {
       final offset = metrics.pointOffset(selectedIndex!);
@@ -434,24 +502,15 @@ class _ExpenseGraphPainter extends CustomPainter {
     ];
 
     for (final label in labels) {
-      final textPainter = TextPainter(
-        text: TextSpan(
-          text: '${label.value.toStringAsFixed(0)}₽',
-          style: const TextStyle(
-            color: Colors.white54,
-            fontSize: 10,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-
-      textPainter.paint(
-        canvas,
-        Offset(
+      _drawText(
+        canvas: canvas,
+        text: AppUnitFormatter.amountRub(label.value),
+        offset: Offset(
           0,
-          label.y - textPainter.height / 2,
+          label.y - 7,
         ),
+        maxWidth: 50,
+        align: TextAlign.right,
       );
     }
   }
@@ -464,32 +523,54 @@ class _ExpenseGraphPainter extends CustomPainter {
     for (var i = 0; i < points.length; i++) {
       final offset = metrics.pointOffset(i);
 
-      final textPainter = TextPainter(
-        text: TextSpan(
-          text: points[i].day.toString(),
-          style: const TextStyle(
-            color: Colors.white54,
-            fontSize: 10,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-
-      textPainter.paint(
-        canvas,
-        Offset(
-          offset.dx - textPainter.width / 2,
+      _drawText(
+        canvas: canvas,
+        text: points[i].day.toString(),
+        offset: Offset(
+          offset.dx - 14,
           rect.bottom + 8,
         ),
+        maxWidth: 28,
+        align: TextAlign.center,
       );
     }
+  }
+
+  void _drawText({
+    required Canvas canvas,
+    required String text,
+    required Offset offset,
+    required double maxWidth,
+    required TextAlign align,
+  }) {
+    final textPainter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          color: axisTextColor,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      textAlign: align,
+    )..layout(maxWidth: maxWidth);
+
+    textPainter.paint(
+      canvas,
+      offset,
+    );
   }
 
   @override
   bool shouldRepaint(covariant _ExpenseGraphPainter oldDelegate) {
     return oldDelegate.points != points ||
-        oldDelegate.selectedIndex != selectedIndex;
+        oldDelegate.selectedIndex != selectedIndex ||
+        oldDelegate.lineColor != lineColor ||
+        oldDelegate.fillColor != fillColor ||
+        oldDelegate.gridColor != gridColor ||
+        oldDelegate.axisColor != axisColor ||
+        oldDelegate.axisTextColor != axisTextColor;
   }
 }
 
@@ -526,11 +607,11 @@ class _GraphTooltip extends StatelessWidget {
     }
 
     if (entry.distanceKm != null) {
-      parts.add('+${entry.distanceKm} км');
+      parts.add('+${AppUnitFormatter.distanceKm(entry.distanceKm!)}');
     }
 
     if (entry.liters != null) {
-      parts.add('${entry.liters!.toStringAsFixed(1)} л');
+      parts.add(AppUnitFormatter.volumeLiters(entry.liters!));
     }
 
     return parts.join(' • ');
@@ -538,7 +619,10 @@ class _GraphTooltip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double left = (pointOffset.dx - 105).clamp(0.0, math.max(0, maxWidth - 210));
+    final double left = (pointOffset.dx - 105).clamp(
+      0.0,
+      math.max(0, maxWidth - 210),
+    );
 
     return Positioned(
       left: left,
@@ -573,7 +657,7 @@ class _GraphTooltip extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Сумма: ${point.amount.toStringAsFixed(0)} ₽',
+              'Сумма: ${AppUnitFormatter.amountRub(point.amount)}',
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 13,
@@ -599,7 +683,7 @@ class _GraphTooltip extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      '${entry.amount.toStringAsFixed(0)} ₽',
+                      AppUnitFormatter.amountRub(entry.amount),
                       style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 12,
@@ -634,8 +718,11 @@ class _InfoChip extends StatelessWidget {
         vertical: 8,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFF101010),
+        color: const Color(0xFF1A1C20),
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.035),
+        ),
       ),
       child: RichText(
         text: TextSpan(

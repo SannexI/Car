@@ -1,4 +1,4 @@
-import '../models/ai_message_model.dart';
+/*
 
 class AiMockData {
   static final List<AiMessageModel> messages = [
@@ -11,3 +11,4 @@ class AiMockData {
     ),
   ];
 }
+*/

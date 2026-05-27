@@ -26,6 +26,10 @@ class VehicleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 980),
@@ -44,11 +48,11 @@ class VehicleCard extends StatelessWidget {
               height: cardHeight,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: const Color(0xFF141414),
+                color: isDark ? const Color(0xFF141414) : colors.surface,
                 borderRadius: BorderRadius.circular(22),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.28),
+                    color: Colors.black.withOpacity(isDark ? 0.28 : 0.12),
                     blurRadius: 20,
                     offset: const Offset(0, 8),
                   ),
@@ -65,7 +69,6 @@ class VehicleCard extends StatelessWidget {
                         alignment: Alignment.bottomCenter,
                       ),
                     ),
-
                     Positioned.fill(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
@@ -83,7 +86,6 @@ class VehicleCard extends StatelessWidget {
                         ),
                       ),
                     ),
-
                     Positioned(
                       top: 16,
                       left: 16,
@@ -129,7 +131,6 @@ class VehicleCard extends StatelessWidget {
                         ],
                       ),
                     ),
-
                     Positioned(
                       left: 0,
                       right: 0,
@@ -166,9 +167,9 @@ class VehicleCard extends StatelessWidget {
                                   height: carHeight,
                                   fit: BoxFit.contain,
                                   errorBuilder: (_, __, ___) {
-                                    return const Icon(
+                                    return Icon(
                                       Icons.directions_car_filled_rounded,
-                                      color: Colors.white54,
+                                      color: Colors.white.withOpacity(0.54),
                                       size: 120,
                                     );
                                   },
@@ -179,7 +180,6 @@ class VehicleCard extends StatelessWidget {
                         ),
                       ),
                     ),
-
                     Positioned(
                       left: 12,
                       bottom: 74,
@@ -190,7 +190,6 @@ class VehicleCard extends StatelessWidget {
                         onTap: onPreviousTap,
                       ),
                     ),
-
                     Positioned(
                       right: 12,
                       bottom: 74,
@@ -201,7 +200,6 @@ class VehicleCard extends StatelessWidget {
                         onTap: onNextTap,
                       ),
                     ),
-
                     Positioned(
                       right: 16,
                       bottom: 14,
@@ -241,7 +239,6 @@ class VehicleCard extends StatelessWidget {
                         ),
                       ),
                     ),
-
                     if (vehiclesCount > 1)
                       Positioned(
                         left: 0,
@@ -256,7 +253,9 @@ class VehicleCard extends StatelessWidget {
 
                               return AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
-                                margin: const EdgeInsets.symmetric(horizontal: 3),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
                                 width: isActive ? 18 : 6,
                                 height: 6,
                                 decoration: BoxDecoration(

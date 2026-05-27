@@ -6,7 +6,11 @@ class GetExpenseSummaryUseCase {
 
   GetExpenseSummaryUseCase(this.repository);
 
-  Future<ExpenseSummary> call(String month) {
-    return repository.getExpenseSummary(month: month);
+  Future<ExpenseSummary> call({
+    required String month,
+  }) {
+    return repository.getExpenseSummary(
+      month: month,
+    );
   }
 }

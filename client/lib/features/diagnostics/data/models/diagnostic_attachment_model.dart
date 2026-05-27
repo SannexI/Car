@@ -5,30 +5,62 @@ class DiagnosticAttachmentModel extends DiagnosticAttachment {
     required super.id,
     required super.title,
     required super.fileName,
-    required super.filePath,
-    required super.type,
-    required super.addedAt,
+    required super.fileUrl,
+    super.mimeType,
+    super.sizeBytes,
+    required super.createdAt,
   });
 
-  factory DiagnosticAttachmentModel.fromMap(Map<String, dynamic> map) {
+  factory DiagnosticAttachmentModel.fromJson(Map<String, dynamic> json) {
     return DiagnosticAttachmentModel(
-      id: map['id'] as String, 
-      title: map['title'] as String, 
-      fileName: map['fileName'] as String, 
-      filePath: map['filePath'] as String, 
-      type: map['type'] as String, 
-      addedAt: DateTime.parse(map['addedAt'] as String),
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String? ?? 'Вложение',
+      fileName: json['fileName'] as String? ?? 'file',
+      fileUrl: json['fileUrl'] as String? ?? '',
+      mimeType: json['mimeType'] as String?,
+      sizeBytes: _parseIntOrNull(json['sizeBytes']),
+      createdAt: _parseDate(json['createdAt']) ?? DateTime.now(),
     );
+  }
+
+  factory DiagnosticAttachmentModel.fromMap(Map<String, dynamic> map) {
+    return DiagnosticAttachmentModel.fromJson(map);
   }
 
   Map<String, dynamic> toMap() {
     return {
-      'id':id,
-      'title':title,
-      'fileName':fileName,
-      'filePath': filePath,
+      'id': id,
+      'title': title,
+      'fileName': fileName,
+      'fileUrl': fileUrl,
+      'filePath': fileUrl,
       'type': type,
-      'addedAt':addedAt,
+      'mimeType': mimeType,
+      'sizeBytes': sizeBytes,
+      'createdAt': createdAt.toIso8601String(),
+      'addedAt': createdAt.toIso8601String(),
     };
+  }
+
+  static DateTime? _parseDate(dynamic value) {
+    if (value is! String || value.trim().isEmpty) {
+      return null;
+    }
+
+    return DateTime.parse(value).toLocal();
+  }
+
+  static int? _parseIntOrNull(dynamic value) {
+    if (value == null) return null;
+
+    if (value is int) return value;
+
+    if (value is num) return value.toInt();
+
+    if (value is String) {
+      return int.tryParse(value);
+    }
+
+    return null;
   }
 }

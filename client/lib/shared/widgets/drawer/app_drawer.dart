@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../features/auth/presentation/pages/auth_welcome_page.dart';
+import '../../../features/auth/presentation/state/auth_controller.dart';
 import '../../../features/calendar/presentation/pages/calendar_page.dart';
 import '../../../features/diagnostics/presentation/pages/diagnostics_page.dart';
 import '../../../features/documents/presentation/pages/documents_page.dart';
@@ -59,7 +61,6 @@ class AppDrawer extends StatelessWidget {
                     _openPage(context, const SettingsPage());
                   },
                 ),
-
                 Expanded(
                   child: Column(
                     children: [
@@ -119,26 +120,22 @@ class AppDrawer extends StatelessWidget {
                         icon: Icons.settings_outlined,
                         title: 'Настройки',
                         onTap: () {
+                          if (onSettingsTap != null) {
+                            Navigator.of(context).pop();
+                            onSettingsTap!.call();
+                            return;
+                          }
+
                           _openPage(context, const SettingsPage());
                         },
                       ),
-
                       const Spacer(),
-
                       DrawerMenuItem(
                         icon: Icons.logout_rounded,
                         title: 'Выход',
                         isDanger: true,
                         isLast: true,
-                        onTap: () {
-                          if (onLogoutTap != null) {
-                            Navigator.of(context).pop();
-                            onLogoutTap!.call();
-                            return;
-                          }
-
-                          _showStub(context, 'Выход пока не подключён');
-                        },
+                        onTap: () => _handleLogout(context),
                       ),
                     ],
                   ),
@@ -151,11 +148,91 @@ class AppDrawer extends StatelessWidget {
     );
   }
 
+  Future<void> _handleLogout(BuildContext context) async {
+    final shouldLogout = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF1A1C20),
+          title: const Text(
+            'Выйти из аккаунта?',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          content: const Text(
+            'После выхода потребуется снова войти в приложение.',
+            style: TextStyle(
+              color: Colors.white70,
+              height: 1.35,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text(
+                'Выйти',
+                style: TextStyle(
+                  color: Color(0xFFFF6A63),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldLogout != true || !context.mounted) {
+      return;
+    }
+
+    if (onLogoutTap != null) {
+      Navigator.of(context).pop();
+      onLogoutTap!.call();
+      return;
+    }
+
+    final authController = AuthController();
+    final success = await authController.logout();
+
+    if (!context.mounted) {
+      return;
+    }
+
+    if (!success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            authController.errorMessage ?? 'Не удалось выйти из аккаунта',
+          ),
+        ),
+      );
+      return;
+    }
+
+    Navigator.of(context).pop();
+
+    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (_) => const AuthWelcomePage(),
+      ),
+      (_) => false,
+    );
+  }
+
   void _openPage(BuildContext context, Widget page) {
     final navigator = Navigator.of(context);
+
     navigator.pop();
+
     navigator.push(
-      MaterialPageRoute(builder: (_)  => page),
+      MaterialPageRoute(builder: (_) => page),
     );
   }
 

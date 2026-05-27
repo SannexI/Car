@@ -1,4 +1,5 @@
 import { RequestHandler, Response } from 'express';
+
 import { authService } from './auth.service';
 import { AppError } from '../../shared/errors/app-error';
 import { getAuthUser } from '../../shared/middlewares/auth.middleware';
@@ -12,6 +13,36 @@ import {
   ForgotPasswordRequestDto,
   ResetPasswordRequestDto,
 } from './dto/auth.dto';
+
+const ACCESS_TOKEN_COOKIE_NAME = 'accessToken';
+const ACCESS_TOKEN_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
+function getAccessTokenCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge: ACCESS_TOKEN_COOKIE_MAX_AGE,
+  };
+}
+
+function setAccessTokenCookie(res: Response, token: string): void {
+  res.cookie(
+    ACCESS_TOKEN_COOKIE_NAME,
+    token,
+    getAccessTokenCookieOptions(),
+  );
+}
+
+function clearAccessTokenCookie(res: Response): void {
+  res.clearCookie(ACCESS_TOKEN_COOKIE_NAME, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+  });
+}
 
 function handleControllerError(error: unknown, res: Response): void {
   if (error instanceof AppError) {
@@ -34,6 +65,8 @@ const register: RequestHandler = async (req, res): Promise<void> => {
       (req.body ?? {}) as RegisterRequestDto,
     );
 
+    setAccessTokenCookie(res, result.token);
+
     res.status(201).json(result);
   } catch (error) {
     handleControllerError(error, res);
@@ -45,6 +78,8 @@ const login: RequestHandler = async (req, res): Promise<void> => {
     const result = await authService.login(
       (req.body ?? {}) as LoginRequestDto,
     );
+
+    setAccessTokenCookie(res, result.token);
 
     res.status(200).json(result);
   } catch (error) {
@@ -121,6 +156,8 @@ const resetPassword: RequestHandler = async (req, res): Promise<void> => {
 const logout: RequestHandler = async (_req, res): Promise<void> => {
   try {
     const result = await authService.logout();
+
+    clearAccessTokenCookie(res);
 
     res.status(200).json(result);
   } catch (error) {

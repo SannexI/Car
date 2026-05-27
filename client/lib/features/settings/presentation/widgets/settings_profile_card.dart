@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/app_settings.dart';
 
 class SettingsProfileCard extends StatelessWidget {
@@ -14,13 +15,20 @@ class SettingsProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    final cardColor = isDark ? AppColors.darkCardSoft : AppColors.lightCard;
+    final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF171717),
+        color: cardColor,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: Colors.white.withOpacity(0.06),
+          color: borderColor,
         ),
       ),
       child: Row(
@@ -28,9 +36,16 @@ class SettingsProfileCard extends StatelessWidget {
           Container(
             width: 52,
             height: 52,
-            decoration: const BoxDecoration(
-              color: Color(0xFF2B6BFF),
+            decoration: BoxDecoration(
+              color: colors.primary,
               shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: colors.primary.withOpacity(0.24),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
             child: const Icon(
               Icons.person,
@@ -44,8 +59,8 @@ class SettingsProfileCard extends StatelessWidget {
               children: [
                 Text(
                   settings.userName,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: colors.onSurface,
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                   ),
@@ -53,28 +68,27 @@ class SettingsProfileCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   settings.email,
-                  style: const TextStyle(
-                    color: Colors.white54,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurface.withOpacity(0.56),
                     fontSize: 13,
                   ),
                 ),
-
                 const SizedBox(height: 6),
                 Text(
                   'Автомобиль: ${settings.currentVehicleLabel}',
-                  style: const TextStyle(
-                    color: Colors.white38,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurface.withOpacity(0.38),
                     fontSize: 12,
-                  ), 
+                  ),
                 ),
               ],
             ),
           ),
           IconButton(
-            onPressed: onEditTap, 
-            icon: const Icon(
+            onPressed: onEditTap,
+            icon: Icon(
               Icons.edit_outlined,
-              color: Colors.white54,
+              color: colors.onSurface.withOpacity(0.54),
             ),
           ),
         ],

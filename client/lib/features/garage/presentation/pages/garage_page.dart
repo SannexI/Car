@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/units/app_unit_formatter.dart';
 import '../../../../shared/widgets/bottom_bar/app_bottom_bar.dart';
 import '../../../../shared/widgets/drawer/app_drawer.dart';
 import '../../../ai/presentation/pages/ai_assistant_page.dart';
@@ -37,11 +39,13 @@ class _GaragePageState extends State<GaragePage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
         return Scaffold(
-          backgroundColor: const Color(0xFF0D0D0D),
+          backgroundColor: theme.scaffoldBackgroundColor,
           drawer: const AppDrawer(),
           body: SafeArea(
             child: Builder(
@@ -92,10 +96,7 @@ class _GaragePageState extends State<GaragePage> {
       padding: const EdgeInsets.all(12),
       child: Container(
         width: double.infinity,
-        decoration: BoxDecoration(
-          color: const Color(0xFF101010),
-          borderRadius: BorderRadius.circular(18),
-        ),
+        decoration: _pagePanelDecoration(context),
         child: Column(
           children: [
             GarageHeader(
@@ -151,14 +152,14 @@ class _GaragePageState extends State<GaragePage> {
   }
 
   Widget _buildEmptyGarageBody(BuildContext scaffoldContext) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Container(
         width: double.infinity,
-        decoration: BoxDecoration(
-          color: const Color(0xFF101010),
-          borderRadius: BorderRadius.circular(18),
-        ),
+        decoration: _pagePanelDecoration(context),
         child: Column(
           children: [
             GarageHeader(
@@ -181,34 +182,34 @@ class _GaragePageState extends State<GaragePage> {
                           width: 88,
                           height: 88,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF171717),
+                            color: _cardColor(context),
                             borderRadius: BorderRadius.circular(26),
                             border: Border.all(
-                              color: Colors.white.withOpacity(0.08),
+                              color: colors.onSurface.withOpacity(0.08),
                             ),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.directions_car_rounded,
-                            color: Color(0xFF8EA2FF),
+                            color: colors.primary,
                             size: 44,
                           ),
                         ),
                         const SizedBox(height: 22),
-                        const Text(
+                        Text(
                           'В гараже пока нет автомобилей',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: colors.onSurface,
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 10),
-                        const Text(
+                        Text(
                           'Добавьте первый автомобиль, чтобы отслеживать пробег, расходы, документы и плановое ТО.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white54,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurface.withOpacity(0.56),
                             fontSize: 14,
                             height: 1.35,
                           ),
@@ -231,7 +232,7 @@ class _GaragePageState extends State<GaragePage> {
                               ),
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2B6BFF),
+                              backgroundColor: colors.primary,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                               ),
@@ -251,14 +252,14 @@ class _GaragePageState extends State<GaragePage> {
   }
 
   Widget _buildErrorBody(BuildContext scaffoldContext) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Container(
         width: double.infinity,
-        decoration: BoxDecoration(
-          color: const Color(0xFF101010),
-          borderRadius: BorderRadius.circular(18),
-        ),
+        decoration: _pagePanelDecoration(context),
         child: Column(
           children: [
             GarageHeader(
@@ -277,17 +278,17 @@ class _GaragePageState extends State<GaragePage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.error_outline_rounded,
-                          color: Colors.redAccent,
+                          color: colors.error,
                           size: 52,
                         ),
                         const SizedBox(height: 16),
                         Text(
                           _controller.errorMessage ?? 'Ошибка загрузки гаража',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.redAccent,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.error,
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                           ),
@@ -299,7 +300,7 @@ class _GaragePageState extends State<GaragePage> {
                           child: ElevatedButton(
                             onPressed: _controller.loadGarage,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2B6BFF),
+                              backgroundColor: colors.primary,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -362,9 +363,11 @@ class _GaragePageState extends State<GaragePage> {
   }
 
   Future<void> _showPhotoPickerForCurrentVehicle() async {
+    final theme = Theme.of(context);
+
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF171717),
+      backgroundColor: theme.colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(24),
@@ -372,6 +375,7 @@ class _GaragePageState extends State<GaragePage> {
       ),
       builder: (context) {
         final currentPhotoKey = _controller.vehicle?.photoKey;
+        final colors = Theme.of(context).colorScheme;
 
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
@@ -379,10 +383,10 @@ class _GaragePageState extends State<GaragePage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Выберите фотографию автомобиля',
-                style: TextStyle(
-                  color: Colors.white,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: colors.onSurface,
                   fontSize: 19,
                   fontWeight: FontWeight.w800,
                 ),
@@ -403,42 +407,12 @@ class _GaragePageState extends State<GaragePage> {
                         _controller.updateCurrentVehiclePhoto(photo.key);
                         Navigator.pop(context);
                       },
-                      child: Container(
+                      child: _photoTile(
+                        context: context,
+                        assetPath: photo.assetPath,
+                        title: photo.title,
+                        isSelected: isSelected,
                         width: 170,
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF101010),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isSelected
-                                ? const Color(0xFF2B6BFF)
-                                : Colors.white.withOpacity(0.10),
-                            width: isSelected ? 1.5 : 1,
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: Image.asset(
-                                photo.assetPath,
-                                fit: BoxFit.contain,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              photo.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: isSelected
-                                    ? const Color(0xFF8EA2FF)
-                                    : Colors.white70,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
                     );
                   },
@@ -463,7 +437,9 @@ class _GaragePageState extends State<GaragePage> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF171717),
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+        ?AppColors.darkCard
+        : AppColors.lightSurface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(24),
@@ -472,6 +448,9 @@ class _GaragePageState extends State<GaragePage> {
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setModalState) {
+            final theme = Theme.of(context);
+            final colors = theme.colorScheme;
+
             return Padding(
               padding: EdgeInsets.fromLTRB(
                 16,
@@ -484,27 +463,24 @@ class _GaragePageState extends State<GaragePage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Добавить автомобиль',
-                      style: TextStyle(
-                        color: Colors.white,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: colors.onSurface,
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    
                     const SizedBox(height: 16),
                     _sheetTextField(
                       controller: brandController,
                       hint: 'Марка',
                     ),
-
                     const SizedBox(height: 10),
                     _sheetTextField(
                       controller: modelController,
                       hint: 'Модель',
                     ),
-
                     const SizedBox(height: 10),
                     _sheetTextField(
                       controller: yearController,
@@ -519,15 +495,18 @@ class _GaragePageState extends State<GaragePage> {
                     const SizedBox(height: 10),
                     _sheetTextField(
                       controller: mileageController,
-                      hint: 'Пробег',
-                      keyboardType: TextInputType.number,
+                      hint: 'Пробег, ${AppUnitFormatter.distanceUnitLabel()}',
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
+                    Text(
                       'Фото автомобиля',
-                      style: TextStyle(
-                        color: Colors.white70,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurface.withOpacity(0.68),
                         fontSize: 13,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -547,42 +526,12 @@ class _GaragePageState extends State<GaragePage> {
                                 selectedPhotoKey = photo.key;
                               });
                             },
-                            child: Container(
+                            child: _photoTile(
+                              context: context,
+                              assetPath: photo.assetPath,
+                              title: photo.title,
+                              isSelected: isSelected,
                               width: 150,
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF101010),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? const Color(0xFF2B6BFF)
-                                      : Colors.white.withOpacity(0.10),
-                                  width: isSelected ? 1.5 : 1,
-                                ),
-                              ),
-                              child: Column(
-                                children: [
-                                  Expanded(
-                                    child: Image.asset(
-                                      photo.assetPath,
-                                      fit: BoxFit.contain,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    photo.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: isSelected
-                                          ? const Color(0xFF8EA2FF)
-                                          : Colors.white70,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
                             ),
                           );
                         },
@@ -594,7 +543,7 @@ class _GaragePageState extends State<GaragePage> {
                       height: 48,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2B6BFF),
+                          backgroundColor: colors.primary,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
@@ -606,7 +555,7 @@ class _GaragePageState extends State<GaragePage> {
                             yearController.text.trim(),
                           );
                           final vin = vinController.text.trim();
-                          final mileage = int.tryParse(
+                          final mileage = AppUnitFormatter.parseDistanceInputToKm(
                             mileageController.text.trim(),
                           );
 
@@ -615,11 +564,7 @@ class _GaragePageState extends State<GaragePage> {
                               year == null ||
                               vin.isEmpty ||
                               mileage == null) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Заполните все поля корректно'),
-                              ),
-                            );
+                            _showMessage('Заполните все поля корректно');
                             return;
                           }
 
@@ -637,24 +582,15 @@ class _GaragePageState extends State<GaragePage> {
                           }
 
                           if (!isCreated) {
-                            ScaffoldMessenger.of(this.context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  _controller.errorMessage ??
-                                      'Не удалось добавить автомобиль',
-                                ),
-                              ),
+                            _showMessage(
+                              _controller.errorMessage ??
+                                  'Не удалось добавить автомобиль',
                             );
                             return;
                           }
 
                           Navigator.pop(sheetContext);
-
-                          ScaffoldMessenger.of(this.context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Автомобиль добавлен'),
-                            ),
-                          );
+                          _showMessage('Автомобиль добавлен');
                         },
                         child: const Text(
                           'Добавить автомобиль',
@@ -686,19 +622,110 @@ class _GaragePageState extends State<GaragePage> {
     required String hint,
     TextInputType keyboardType = TextInputType.text,
   }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
-      style: const TextStyle(color: Colors.white),
+      style: TextStyle(
+        color: colors.onSurface,
+        fontWeight: FontWeight.w600,
+      ),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: Colors.white38),
+        hintStyle: TextStyle(
+          color: colors.onSurface.withOpacity(0.38),
+          fontWeight: FontWeight.w600,
+        ),
         filled: true,
-        fillColor: const Color(0xFF101010),
+        fillColor: isDark ? AppColors.darkField : AppColors.lightField,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
+      ),
+    );
+  }
+
+  Widget _photoTile({
+    required BuildContext context,
+    required String assetPath,
+    required String title,
+    required bool isSelected,
+    required double width,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      width: width,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : AppColors.lightCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isSelected
+              ? colors.primary
+              : colors.onSurface.withOpacity(0.10),
+          width: isSelected ? 1.5 : 1,
+        ),
+      ),
+      child: Column(
+        children: [
+          Expanded(
+            child: Image.asset(
+              assetPath,
+              fit: BoxFit.contain,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: isSelected
+                  ? colors.primary
+                  : colors.onSurface.withOpacity(0.70),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  BoxDecoration _pagePanelDecoration(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return BoxDecoration(
+      color: theme.brightness == Brightness.dark
+        ? AppColors.darkPanel
+        : AppColors.lightPanel,
+      borderRadius: BorderRadius.circular(18),
+    );
+  }
+
+  Color _cardColor(BuildContext context) {
+    final theme = Theme.of(context);
+
+    if (theme.brightness == Brightness.dark) {
+      return AppColors.darkCard;
+    }
+
+    return AppColors.lightCard;
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
       ),
     );
   }

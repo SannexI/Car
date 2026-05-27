@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../../../../core/config/api_config.dart';
 import '../../domain/entities/auth_user.dart';
 import '../../domain/repository/auth_repository.dart';
+import '../http/auth_http_client.dart';
 import '../models/auth_user_model.dart';
 import '../storage/auth_token_storage.dart';
 
@@ -15,7 +16,7 @@ class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl({
     http.Client? client,
     AuthTokenStorage? tokenStorage,
-  })  : _client = client ?? http.Client(),
+  })  : _client = client ?? createAuthHttpClient(),
         _tokenStorage = tokenStorage ?? AuthTokenStorage();
 
   @override
@@ -48,6 +49,37 @@ class AuthRepositoryImpl implements AuthRepository {
         'password': password,
       },
     );
+  }
+
+  @override
+  Future<void> logout() async {
+    final token = await _tokenStorage.getToken();
+
+    try {
+      final uri = Uri.parse('${ApiConfig.baseUrl}/auth/logout');
+
+      final response = await _client.post(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
+        },
+      );
+
+      if (response.statusCode != 200 && response.statusCode != 401) {
+        final data = _decodeResponseBody(response.body);
+        final message = data['message'];
+
+        if (message is String && message.isNotEmpty) {
+          throw Exception(message);
+        }
+
+        throw Exception('Не удалось выйти из аккаунта');
+      }
+    } finally {
+      await _tokenStorage.clearToken();
+    }
   }
 
   Future<AuthUser> _authRequest({

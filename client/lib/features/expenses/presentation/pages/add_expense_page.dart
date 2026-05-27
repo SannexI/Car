@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/units/app_unit_formatter.dart';
+import '../../../../core/units/app_unit_system_controller.dart';
 import '../../domain/entities/expense_entry.dart';
 import '../widgets/add_expense_type_tile.dart';
 
@@ -62,6 +65,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
     super.initState();
 
     final entry = widget.initialEntry;
+
     if (entry == null) return;
 
     selectedCategory = entry.category;
@@ -73,11 +77,15 @@ class _AddExpensePageState extends State<AddExpensePage> {
       fuelTypeController.text = normalizedFuelType ?? entry.fuelType ?? '';
 
       if (entry.liters != null) {
-        litersController.text = _formatInputNumber(entry.liters!);
+        litersController.text = AppUnitFormatter.volumeValueLiters(
+          entry.liters!,
+        );
       }
 
       if (entry.distanceKm != null) {
-        distanceKmController.text = entry.distanceKm.toString();
+        distanceKmController.text = AppUnitFormatter.odometerValueKm(
+          entry.distanceKm!,
+        );
       }
 
       descriptionController.text = _extractFuelNote(entry);
@@ -94,7 +102,9 @@ class _AddExpensePageState extends State<AddExpensePage> {
       descriptionController.text = entry.description ?? '';
 
       if (entry.odometer != null) {
-        odometerController.text = entry.odometer.toString();
+        odometerController.text = AppUnitFormatter.odometerValueKm(
+          entry.odometer!,
+        );
       }
     }
 
@@ -153,12 +163,12 @@ class _AddExpensePageState extends State<AddExpensePage> {
 
     final int? distanceKm =
         selectedCategory == 'fuel' && distanceKmText.isNotEmpty
-            ? int.tryParse(distanceKmText)
+            ? AppUnitFormatter.parseDistanceInputToKm(distanceKmText)
             : null;
 
     final int? odometer =
         selectedCategory != 'fuel' && odometerText.isNotEmpty
-            ? int.tryParse(odometerText)
+            ? AppUnitFormatter.parseDistanceInputToKm(odometerText)
             : null;
 
     if (selectedCategory == 'fuel' &&
@@ -179,15 +189,18 @@ class _AddExpensePageState extends State<AddExpensePage> {
     String? description;
 
     if (selectedCategory == 'fuel') {
-      litersValue = _parseDouble(litersController.text);
+      litersValue = AppUnitFormatter.parseVolumeInputToLiters(
+        litersController.text,
+      );
 
       if (litersValue == null || litersValue <= 0) {
-        _showMessage('Введите корректный литраж');
+        _showMessage('Введите корректный объём топлива');
         return;
       }
 
       final note = descriptionController.text.trim();
-      final baseDesc = '$finalFuelType (${_formatNumber(litersValue)} л)';
+      final baseDesc =
+          '$finalFuelType (${AppUnitFormatter.volumeLiters(litersValue)})';
 
       description = note.isEmpty ? baseDesc : '$baseDesc • $note';
     } else {
@@ -213,89 +226,89 @@ class _AddExpensePageState extends State<AddExpensePage> {
   }
 
   double? _parseDouble(String value) {
-    return double.tryParse(value.trim().replaceAll(',', '.'));
+    return double.tryParse(
+      value.trim().replaceAll(' ', '').replaceAll(',', '.'),
+    );
   }
 
   String _formatInputNumber(double value) {
     return value % 1 == 0 ? value.toInt().toString() : value.toString();
   }
 
-  String _formatNumber(double value) {
-    return value % 1 == 0
-        ? value.toInt().toString()
-        : value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  String? _normalizeFuelType(String? value) {
+  final rawValue = value?.trim();
+
+  if (rawValue == null || rawValue.isEmpty) {
+    return null;
   }
 
-  String? _normalizeFuelType(String? value) {
-    final rawValue = value?.trim();
+  if (fuelTypes.contains(rawValue)) {
+    return rawValue;
+  }
 
-    if (rawValue == null || rawValue.isEmpty) {
-      return null;
-    }
+  final normalized = rawValue
+      .toLowerCase()
+      .replaceAll('ё', 'е')
+      .replaceAll(RegExp(r'[-,]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
 
-    if (fuelTypes.contains(rawValue)) {
-      return rawValue;
-    }
+  if (normalized == '92' ||
+      normalized.contains('92') ||
+      normalized.contains('аи 92')) {
+    return 'АИ-92 - Бензин';
+  }
 
-    final normalized = rawValue
-        .toLowerCase()
-        .replaceAll('ё', 'е')
-        .replaceAll(RegExp(r'[-,]+'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+  if (normalized == '95' ||
+      normalized.contains('95') ||
+      normalized.contains('аи 95')) {
+    return 'АИ-95 - Бензин';
+  }
 
-    if (normalized.contains('аи 92')) {
-      return 'АИ-92 - Бензин';
-    }
+  if (normalized == '98' ||
+      normalized.contains('98') ||
+      normalized.contains('аи 98')) {
+    return 'АИ-98 - Бензин';
+  }
 
-    if (normalized.contains('аи 95')) {
-      return 'АИ-95 - Бензин';
-    }
+  if (normalized == '100' ||
+      normalized.contains('100') ||
+      normalized.contains('аи 100')) {
+    return 'АИ-100 - Бензин';
+  }
 
-    if (normalized.contains('аи 98')) {
-      return 'АИ-98 - Бензин';
-    }
+  if (normalized == 'дт' ||
+      normalized.contains('дт') ||
+      normalized.contains('дизель')) {
+    return 'ДТ - Дизельное топливо';
+  }
 
-    if (normalized.contains('аи 100')) {
-      return 'АИ-100 - Бензин';
-    }
-
-    if (normalized.contains('дт') || normalized.contains('дизель')) {
-      return 'ДТ - Дизельное топливо';
-    }
-
-    if (normalized.contains('газ')) {
-      return 'Газ';
-    }
+  if (normalized.contains('газ')) {
+    return 'Газ';
+  }
 
     return null;
   }
 
   String _extractFuelNote(ExpenseEntry entry) {
-    final desc = entry.description?.trim() ?? '';
+    final description = entry.description?.trim();
 
-    final rawFuelType = entry.fuelType;
-    final normalizedFuelType = _normalizeFuelType(entry.fuelType);
-
-    final possibleBases = <String>[
-      if (rawFuelType != null && rawFuelType.isNotEmpty)
-        '$rawFuelType (${_formatNumber(entry.liters ?? 0)} л)',
-      if (normalizedFuelType != null && normalizedFuelType.isNotEmpty)
-        '$normalizedFuelType (${_formatNumber(entry.liters ?? 0)} л)',
-    ];
-
-    for (final base in possibleBases) {
-      if (desc == base) return '';
-
-      if (desc.startsWith('$base • ')) {
-        return desc.substring('$base • '.length);
-      }
+    if (description == null || description.isEmpty) {
+      return '';
     }
 
-    return desc;
+    final separatorIndex = description.indexOf('•');
+
+    if (separatorIndex == -1) {
+      return '';
+    }
+
+    return description.substring(separatorIndex + 1).trim();
   }
 
   void _showMessage(String message) {
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -303,229 +316,86 @@ class _AddExpensePageState extends State<AddExpensePage> {
     );
   }
 
-  String _sectionTitle() {
-    if (selectedCategory == 'fuel') return 'Заправка';
-    if (selectedCategory == 'service') return 'Техобслуживание';
-    if (selectedCategory == 'parts') return 'Запчасти';
-
-    return 'Прочее';
-  }
-
-  void _selectCategory(String category) {
-    setState(() {
-      selectedCategory = category;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0D0D0D),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Container(
-            decoration: BoxDecoration(
-              color: const Color(0xFF101010),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              children: [
-                _buildHeader(),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isEditing ? 'Редактировать:' : 'Добавить:',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        AddExpenseTypeTile(
-                          icon: Icons.local_gas_station_outlined,
-                          title: 'Заправка',
-                          subtitle: 'Топливо, литры, пробег',
-                          isSelected: selectedCategory == 'fuel',
-                          onTap: () => _selectCategory('fuel'),
-                        ),
-                        AddExpenseTypeTile(
-                          icon: Icons.build_outlined,
-                          title: 'Техобслуживание',
-                          subtitle: 'Масло, фильтры, работы',
-                          isSelected: selectedCategory == 'service',
-                          onTap: () => _selectCategory('service'),
-                        ),
-                        AddExpenseTypeTile(
-                          icon: Icons.more_horiz_rounded,
-                          title: 'Прочее',
-                          subtitle: 'Мойка, парковка и т.д.',
-                          isSelected: selectedCategory == 'other',
-                          onTap: () => _selectCategory('other'),
-                        ),
-                        const SizedBox(height: 14),
-                        _buildFormCard(),
-                      ],
-                    ),
-                  ),
+    return AnimatedBuilder(
+      animation: AppUnitSystemController.instance,
+      builder: (context, _) {
+        final theme = Theme.of(context);
+
+        return Scaffold(
+          backgroundColor: theme.scaffoldBackgroundColor,
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _panelColor(context),
+                  borderRadius: BorderRadius.circular(18),
                 ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFormCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1C20),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _sectionTitle(),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 14),
-          if (selectedCategory == 'fuel') ...[
-            _dropdownField(
-              hint: 'Тип топлива',
-              value: selectedFuelType,
-              items: fuelTypes,
-              onChange: (val) => setState(() => selectedFuelType = val),
-            ),
-            const SizedBox(height: 10),
-            _field(
-              controller: litersController,
-              hint: 'Литраж',
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+                child: Column(
+                  children: [
+                    _buildHeader(),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildTypeSelector(),
+                            const SizedBox(height: 16),
+                            _buildCategoryFields(),
+                            const SizedBox(height: 18),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 50,
+                              child: ElevatedButton(
+                                onPressed: _handleSubmit,
+                                    style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.darkBlueButton,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                child: Text(
+                                  isEditing
+                                      ? 'Сохранить изменения'
+                                      : 'Добавить расход',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 10),
-            _field(
-              controller: distanceKmController,
-              hint: 'Пробег с последней заправки, км',
-              keyboardType: TextInputType.number,
-            ),
-          ] else if (selectedCategory == 'service') ...[
-            _dropdownField(
-              hint: 'Что обслуживали?',
-              value: selectedServiceType,
-              items: serviceTypes,
-              onChange: (val) => setState(() => selectedServiceType = val),
-            ),
-            if (selectedServiceType == 'Свой вариант') ...[
-              const SizedBox(height: 10),
-              _field(
-                controller: titleController,
-                hint: 'Название работ',
-              ),
-            ],
-            const SizedBox(height: 10),
-            _field(
-              controller: odometerController,
-              hint: 'Пробег на момент ТО, км',
-              keyboardType: TextInputType.number,
-            ),
-          ] else ...[
-            _dropdownField(
-              hint: 'Категория расхода',
-              value: selectedOtherType,
-              items: otherTypes,
-              onChange: (val) => setState(() => selectedOtherType = val),
-            ),
-            if (selectedOtherType == 'Свой вариант') ...[
-              const SizedBox(height: 10),
-              _field(
-                controller: titleController,
-                hint: 'Введите название',
-              ),
-            ],
-          ],
-          const SizedBox(height: 10),
-          _field(
-            controller: amountController,
-            hint: 'Стоимость',
-            keyboardType: const TextInputType.numberWithOptions(
-              decimal: true,
-            ),
           ),
-          const SizedBox(height: 10),
-          _field(
-            controller: descriptionController,
-            hint: 'Заметка / описание',
-            maxLines: 2,
-          ),
-          const SizedBox(height: 18),
-          _buildSubmitButton(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSubmitButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 46,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          gradient: const LinearGradient(
-            colors: [
-              Color(0xFF1A1F6C),
-              Color(0xFF2D3CFF),
-              Color(0xFF1A1F6C),
-            ],
-          ),
-        ),
-        child: ElevatedButton(
-          onPressed: _handleSubmit,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.transparent,
-            shadowColor: Colors.transparent,
-          ),
-          child: Text(
-            isEditing ? 'Сохранить' : 'Добавить',
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   Widget _buildHeader() {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: 16,
-        horizontal: 10,
-      ),
+      padding: const EdgeInsets.fromLTRB(8, 16, 16, 16),
       decoration: const BoxDecoration(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(18),
         ),
         gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
           colors: [
-            Color(0xFF1C2230),
-            Color(0xFF13294E),
+            AppColors.headerStart,
+            AppColors.headerEnd,
           ],
         ),
       ),
@@ -538,13 +408,14 @@ class _AddExpensePageState extends State<AddExpensePage> {
               color: Colors.white,
             ),
           ),
-          SizedBox(width: 10),
-          Text(
-            isEditing ? 'Редактировать расход' : 'Добавить расход',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
+          Expanded(
+            child: Text(
+              isEditing ? 'Редактировать расход' : 'Добавить расход',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ],
@@ -552,69 +423,288 @@ class _AddExpensePageState extends State<AddExpensePage> {
     );
   }
 
-  Widget _field({
-    required TextEditingController controller,
-    required String hint,
-    TextInputType keyboardType = TextInputType.text,
-    int maxLines = 1,
-  }) {
-    return TextField(
-      controller: controller,
-      keyboardType: keyboardType,
-      maxLines: maxLines,
-      style: const TextStyle(
-        color: Colors.white,
-      ),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(
-          color: Colors.white38,
+  Widget _buildTypeSelector() {
+    return Column(
+      children: [
+        AddExpenseTypeTile(
+          icon: Icons.local_gas_station_outlined,
+          title: 'Заправка',
+          subtitle: 'Топливо, объём, пробег',
+          isSelected: selectedCategory == 'fuel',
+          onTap: () {
+            setState(() {
+              selectedCategory = 'fuel';
+            });
+          },
         ),
-        filled: true,
-        fillColor: const Color(0xFF101010),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+        AddExpenseTypeTile(
+          icon: Icons.build_outlined,
+          title: 'Сервис',
+          subtitle: 'ТО, ремонт, диагностика',
+          isSelected: selectedCategory == 'service',
+          onTap: () {
+            setState(() {
+              selectedCategory = 'service';
+            });
+          },
+        ),
+        AddExpenseTypeTile(
+          icon: Icons.receipt_long_outlined,
+          title: 'Прочее',
+          subtitle: 'Мойка, парковка, штрафы',
+          isSelected: selectedCategory == 'other',
+          onTap: () {
+            setState(() {
+              selectedCategory = 'other';
+            });
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategoryFields() {
+    if (selectedCategory == 'fuel') {
+      return Column(
+        children: [
+          _dropDownBox(
+            title: 'Тип топлива',
+            value: selectedFuelType,
+            hint: 'Выберите топливо',
+            items: fuelTypes,
+            onChanged: (value) {
+              setState(() {
+                selectedFuelType = value;
+                fuelTypeController.text = value ?? '';
+              });
+            },
+          ),
+          const SizedBox(height: 10),
+          _textField(
+            controller: litersController,
+            hint: 'Объём, ${AppUnitFormatter.volumeUnitLabel()}',
+            icon: Icons.local_gas_station_outlined,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _textField(
+            controller: distanceKmController,
+            hint: 'Пробег с последней заправки, ${AppUnitFormatter.distanceUnitLabel()}',
+            icon: Icons.speed_outlined,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _textField(
+            controller: amountController,
+            hint: 'Стоимость, ₽',
+            icon: Icons.payments_outlined,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _textField(
+            controller: descriptionController,
+            hint: 'Заметка',
+            icon: Icons.notes_outlined,
+            maxLines: 3,
+          ),
+        ],
+      );
+    }
+
+    final isService = selectedCategory == 'service';
+
+    return Column(
+      children: [
+        _dropDownBox(
+          title: isService ? 'Тип работы' : 'Тип расхода',
+          value: isService ? selectedServiceType : selectedOtherType,
+          hint: isService ? 'Выберите работу' : 'Выберите расход',
+          items: isService ? serviceTypes : otherTypes,
+          onChanged: (value) {
+            setState(() {
+              if (isService) {
+                selectedServiceType = value;
+
+                if (value != 'Свой вариант') {
+                  titleController.text = value ?? '';
+                } else {
+                  titleController.clear();
+                }
+              } else {
+                selectedOtherType = value;
+
+                if (value != 'Свой вариант') {
+                  titleController.text = value ?? '';
+                } else {
+                  titleController.clear();
+                }
+              }
+            });
+          },
+        ),
+        const SizedBox(height: 10),
+        if ((isService && selectedServiceType == 'Свой вариант') ||
+            (!isService && selectedOtherType == 'Свой вариант'))
+          Column(
+            children: [
+              _textField(
+                controller: titleController,
+                hint: 'Название',
+                icon: Icons.title_outlined,
+              ),
+              const SizedBox(height: 10),
+            ],
+          ),
+        _textField(
+          controller: odometerController,
+          hint: 'Пробег на момент события, ${AppUnitFormatter.distanceUnitLabel()}',
+          icon: Icons.speed_outlined,
+          keyboardType: const TextInputType.numberWithOptions(
+            decimal: true,
+          ),
+        ),
+        const SizedBox(height: 10),
+        _textField(
+          controller: amountController,
+          hint: 'Стоимость, ₽',
+          icon: Icons.payments_outlined,
+          keyboardType: const TextInputType.numberWithOptions(
+            decimal: true,
+          ),
+        ),
+        const SizedBox(height: 10),
+        _textField(
+          controller: descriptionController,
+          hint: 'Описание',
+          icon: Icons.notes_outlined,
+          maxLines: 3,
+        ),
+      ],
+    );
+  }
+
+  Widget _dropDownBox({
+    required String title,
+    required String? value,
+    required String hint,
+    required List<String> items,
+    required ValueChanged<String?> onChanged,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkCard : AppColors.lightCard,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+        ),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: value,
+          isExpanded: true,
+          dropdownColor: isDark ? AppColors.darkCard : Colors.white,
+          iconEnabledColor: colors.onSurface,
+          hint: Text(
+            hint,
+            style: TextStyle(
+              color: colors.onSurface.withOpacity(0.45),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          items: items.map((item) {
+            return DropdownMenuItem<String>(
+              value: item,
+              child: Text(
+                item,
+                style: TextStyle(
+                  color: colors.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            );
+          }).toList(),
+          onChanged: onChanged,
         ),
       ),
     );
   }
 
-  Widget _dropdownField({
+  Widget _textField({
+    required TextEditingController controller,
     required String hint,
-    required String? value,
-    required List<String> items,
-    required ValueChanged<String?> onChange,
+    required IconData icon,
+    TextInputType keyboardType = TextInputType.text,
+    int maxLines = 1,
   }) {
-    final safeValue = value != null && items.contains(value) ? value : null;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
-    return DropdownButtonFormField<String>(
-      value: safeValue,
-      dropdownColor: const Color(0xFF1A1C20),
-      style: const TextStyle(
-        color: Colors.white,
+    return TextField(
+      controller: controller,
+      maxLines: maxLines,
+      keyboardType: keyboardType,
+      style: TextStyle(
+        color: colors.onSurface,
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
       ),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(
-          color: Colors.white38,
+        hintStyle: TextStyle(
+          color: colors.onSurface.withOpacity(0.45),
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(left: 12, right: 10),
+          child: Icon(
+            icon,
+            color: colors.onSurface.withOpacity(0.48),
+            size: 21,
+          ),
+        ),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 44,
+          minHeight: 44,
         ),
         filled: true,
-        fillColor: const Color(0xFF101010),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+        fillColor: isDark ? AppColors.darkCard : AppColors.lightCard,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 17,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide(
+            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: BorderSide(
+            color: colors.primary,
+            width: 1.4,
+          ),
         ),
       ),
-      items: items
-          .map(
-            (e) => DropdownMenuItem(
-              value: e,
-              child: Text(e),
-            ),
-          )
-          .toList(),
-      onChanged: onChange,
     );
+  }
+
+  Color _panelColor(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return isDark ? AppColors.darkPanel : AppColors.lightPanel;
   }
 }

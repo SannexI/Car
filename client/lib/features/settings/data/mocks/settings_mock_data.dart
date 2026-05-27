@@ -1,3 +1,4 @@
+/*
 import '../models/app_settings_model.dart';
 
 class SettingsMockData {
@@ -11,3 +12,4 @@ class SettingsMockData {
     darkThemeEnabled: true,
   );
 }
+*/

@@ -6,7 +6,15 @@ class GetDiagnosticsHistoryUseCase {
 
   const GetDiagnosticsHistoryUseCase(this.repository);
 
-  Future<List<DiagnosticRecord>> call () {
-    return repository.getDiagnosticsHistory();
+  Future<List<DiagnosticRecord>> call({
+    String? vehicleId,
+    String? severity,
+    String? status,
+  }) {
+    return repository.getDiagnosticsHistory(
+      vehicleId: vehicleId,
+      severity: severity,
+      status: status,
+    );
   }
 }

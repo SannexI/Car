@@ -3,6 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 
 import { DocumentType, Prisma } from '@prisma/client';
+import { notificationGeneratorService } from '../notifications/notification-generator.service';
 
 import { prisma } from '../../prisma';
 import {
@@ -57,6 +58,59 @@ const documentsUploadDir = path.resolve(
   'uploads',
   'documents',
 );
+
+const DOCUMENT_NOTIFICATION_DAYS_BEFORE = 30;
+const DOCUMENT_NOTIFICATION_DAYS_AFTER = 30;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function startOfDay(date: Date = new Date()): Date {
+  const result = new Date(date);
+
+  result.setHours(0, 0, 0, 0);
+
+  return result;
+}
+
+function diffInDays(targetDate: Date, fromDate: Date = new Date()): number {
+  const target = startOfDay(targetDate).getTime();
+  const from = startOfDay(fromDate).getTime();
+
+  return Math.ceil((target - from) / DAY_MS);
+}
+
+function notifyDocumentExpirationIfNeeded(params: {
+  userId: string;
+  documentId: string;
+  documentTitle: string;
+  expiresAt: Date | null;
+}): void {
+  if (!params.expiresAt) {
+    return;
+  }
+
+  const daysLeft = diffInDays(params.expiresAt);
+
+  if (daysLeft > DOCUMENT_NOTIFICATION_DAYS_BEFORE) {
+    return;
+  }
+
+  if (daysLeft < -DOCUMENT_NOTIFICATION_DAYS_AFTER) {
+    return;
+  }
+
+  void notificationGeneratorService
+    .notifyDocumentExpiring({
+      userId: params.userId,
+      documentId: params.documentId,
+      documentTitle: params.documentTitle,
+      expiresAt: params.expiresAt,
+      daysLeft,
+    })
+    .catch((error) => {
+      console.error('[notification:document:expiration]', error);
+    });
+}
 
 function getStringQueryParam(
   query: Record<string, unknown>,
@@ -327,7 +381,16 @@ class DocumentsService {
       select: documentSelect,
     });
 
-    return toDocumentDto(document);
+    const documentDto = toDocumentDto(document);
+
+    notifyDocumentExpirationIfNeeded({
+      userId,
+      documentId: document.id,
+      documentTitle: documentDto.title,
+      expiresAt: document.expiresAt,
+    });
+
+    return documentDto;
   }
 
   async updateDocument(
@@ -433,7 +496,16 @@ class DocumentsService {
       select: documentSelect,
     });
 
-    return toDocumentDto(document);
+    const documentDto = toDocumentDto(document);
+    
+    notifyDocumentExpirationIfNeeded({
+      userId,
+      documentId: document.id,
+      documentTitle: documentDto.title,
+      expiresAt: document.expiresAt,
+    });
+
+    return documentDto;
   }
 
   async uploadDocumentFile(

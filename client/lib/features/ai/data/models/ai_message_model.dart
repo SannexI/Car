@@ -8,29 +8,68 @@ class AiMessageModel extends AiMessage {
     required super.createdAt,
   });
 
-  factory AiMessageModel.fromMap(Map<String, dynamic>map) {
+  factory AiMessageModel.fromJson(Map<String, dynamic> json) {
     return AiMessageModel(
-      id: map['id'] as String, 
-      text: map['text'] as String, 
-      isUser: map['isUser'] as bool, 
-      createdAt: DateTime.parse(map['createdAt'] as String),
+      id: _readString(json['id']),
+      text: _readString(json['text'] ?? json['content']),
+      isUser: _readIsUser(json),
+      createdAt: _readDate(json['createdAt']),
     );
   }
-  Map<String, dynamic> toMap() {
+
+  factory AiMessageModel.fromMap(Map<String, dynamic> map) {
+    return AiMessageModel.fromJson(map);
+  }
+
+  Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'text':text,
-      'isUser':isUser,
-      'createdAt': createdAt,
+      'text': text,
+      'isUser': isUser,
+      'createdAt': createdAt.toIso8601String(),
     };
   }
 
+  Map<String, dynamic> toMap() => toJson();
+
   factory AiMessageModel.fromEntity(AiMessage message) {
     return AiMessageModel(
-      id: message.id, 
-      text: message.text, 
-      isUser: message.isUser, 
-      createdAt: message.createdAt
+      id: message.id,
+      text: message.text,
+      isUser: message.isUser,
+      createdAt: message.createdAt,
     );
+  }
+
+  static String _readString(Object? value) {
+    if (value is String) {
+      return value;
+    }
+
+    return '';
+  }
+
+  static bool _readIsUser(Map<String, dynamic> json) {
+    final isUser = json['isUser'];
+
+    if (isUser is bool) {
+      return isUser;
+    }
+
+    final role = json['role'];
+
+    if (role is String) {
+      return role.toUpperCase() == 'USER';
+    }
+
+    return false;
+  }
+
+  static DateTime _readDate(Object? value) {
+    if (value is String) {
+      return DateTime.tryParse(value)?.toLocal() ?? DateTime.now();
+    }
+
+    return DateTime.now();
   }
 }

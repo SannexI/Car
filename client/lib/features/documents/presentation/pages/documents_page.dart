@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:client/shared/widgets/drawer/app_drawer.dart';
@@ -14,6 +15,7 @@ import '../../domain/entities/document_item.dart';
 import '../helpers/document_file_opener.dart';
 import '../state/documents_controller.dart';
 import '../widgets/document_card.dart';
+import '../../../../shared/events/app_refresh_bus.dart';
 
 class DocumentsPage extends StatefulWidget {
   const DocumentsPage({super.key});
@@ -24,6 +26,9 @@ class DocumentsPage extends StatefulWidget {
 
 class _DocumentsPageState extends State<DocumentsPage> {
   final DocumentsController _controller = DocumentsController();
+
+  StreamSubscription<void>? _documentsChangedSubscription;
+  int _handledDocumentsRevision = 0;
 
   final CreateCalendarEventUseCase _createCalendarEventUseCase =
       CreateCalendarEventUseCase(CalendarRepositoryImpl());
@@ -43,13 +48,36 @@ class _DocumentsPageState extends State<DocumentsPage> {
   @override
   void initState() {
     super.initState();
+
+    _handledDocumentsRevision = AppRefreshBus.documentsRevision;
+
     _controller.loadDocuments();
+
+    _documentsChangedSubscription =
+        AppRefreshBus.documentsChangedStream.listen((_) {
+      _handleDocumentsChanged();
+    });
   }
 
   @override
   void dispose() {
+    _documentsChangedSubscription?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _handleDocumentsChanged() {
+    if (!mounted) {
+      return;
+    }
+
+    if (_handledDocumentsRevision == AppRefreshBus.documentsRevision) {
+      return;
+    }
+
+    _handledDocumentsRevision = AppRefreshBus.documentsRevision;
+
+    _controller.loadDocuments();
   }
 
   Future<void> _openDocumentFile(DocumentItem document) async {

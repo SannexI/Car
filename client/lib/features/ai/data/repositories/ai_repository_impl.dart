@@ -1,89 +1,181 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../../../auth/data/storage/auth_token_storage.dart';
 import '../../domain/entities/ai_message.dart';
 import '../../domain/repository/ai_repository.dart';
-import '../mocks/ai_mock_data.dart';
 import '../models/ai_message_model.dart';
 
 class AiRepositoryImpl implements AiRepository {
-  List<AiMessage> _messages = List<AiMessage>.from(
-    AiMockData.messages,
+  AiRepositoryImpl({
+    http.Client? client,
+    String? baseUrl,
+    AuthTokenStorage? tokenStorage,
+  })  : _client = client ?? http.Client(),
+        _baseUrl = _normalizeBaseUrl(baseUrl ?? _defaultBaseUrl),
+        _tokenStorage = tokenStorage ?? AuthTokenStorage();
+
+  static const String _defaultBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://localhost:3000/api',
   );
+
+  final http.Client _client;
+  final String _baseUrl;
+  final AuthTokenStorage _tokenStorage;
 
   @override
   Future<List<AiMessage>> getMessages() async {
-    await Future.delayed(const Duration(milliseconds: 250));
+    final response = await _client.get(
+      _uri('/ai/messages'),
+      headers: await _headers(),
+    );
 
-    return _messages;
+    final body = _decodeObject(response);
+    final rawMessages = body['messages'];
+
+    if (rawMessages is! List) {
+      throw Exception('Backend не вернул список AI-сообщений');
+    }
+
+    return rawMessages
+        .whereType<Map<String, dynamic>>()
+        .map(AiMessageModel.fromJson)
+        .toList();
   }
 
   @override
   Future<List<AiMessage>> sendMessage(String text) async {
-    final now = DateTime.now();
-
-    final userMessage = AiMessageModel(
-      id: 'user_${now.millisecondsSinceEpoch}',
-      text: text,
-      isUser: true,
-      createdAt: now,
+    final response = await _client.post(
+      _uri('/ai/messages'),
+      headers: await _headers(),
+      body: jsonEncode({
+        'text': text.trim(),
+      }),
     );
 
-    _messages = [
-      ..._messages,
-      userMessage,
-    ];
+    final body = _decodeObject(response);
+    final rawMessages = body['messages'];
 
-    await Future.delayed(const Duration(milliseconds: 500));
+    if (rawMessages is! List) {
+      throw Exception('Backend не вернул список AI-сообщений');
+    }
 
-    final assistantMessage = AiMessageModel(
-      id: 'assistant_${DateTime.now().millisecondsSinceEpoch}',
-      text: _buildMockAnswer(text),
-      isUser: false,
-      createdAt: DateTime.now(),
+    return rawMessages
+        .whereType<Map<String, dynamic>>()
+        .map(AiMessageModel.fromJson)
+        .toList();
+  }
+
+  Uri _uri(String path) {
+    final normalizedPath = path.startsWith('/') ? path : '/$path';
+
+    return Uri.parse('$_baseUrl$normalizedPath');
+  }
+
+  Future<Map<String, String>> _headers() async {
+    final token = await _readToken();
+
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+  }
+
+  Future<String?> _readToken() async {
+    final dynamic storage = _tokenStorage;
+
+    try {
+      final dynamic result = await storage.getToken();
+
+      if (result is String && result.trim().isNotEmpty) {
+        return result.trim();
+      }
+    } catch (_) {}
+
+    try {
+      final dynamic result = await storage.readToken();
+
+      if (result is String && result.trim().isNotEmpty) {
+        return result.trim();
+      }
+    } catch (_) {}
+
+    try {
+      final dynamic result = await storage.getAccessToken();
+
+      if (result is String && result.trim().isNotEmpty) {
+        return result.trim();
+      }
+    } catch (_) {}
+
+    throw Exception(
+      'Не найден JWT token. Проверь AuthTokenStorage: нужен getToken/readToken/getAccessToken.',
     );
-
-    _messages = [
-      ..._messages,
-      assistantMessage,
-    ];
-
-    return _messages;
   }
 
-  String _buildMockAnswer(String text) {
-    final normalized = text.toLowerCase().trim();
+  Map<String, dynamic> _decodeObject(http.Response response) {
+    _ensureSuccess(response);
 
-    if (normalized.contains('то') ||
-        normalized.contains('обслуж') ||
-        normalized.contains('масло')) {
-      return 'По текущим данным ближайшее ТО запланировано через 1000 км или 15 дней. Я бы проверил масло, фильтры, тормозную жидкость и состояние ремней. После подключения backend смогу учитывать реальную историю обслуживания.';
+    final decoded = jsonDecode(response.body);
+
+    if (decoded is Map<String, dynamic>) {
+      return decoded;
     }
 
-    if (normalized.contains('диагност') ||
-        normalized.contains('ошиб') ||
-        normalized.contains('p0301') ||
-        normalized.contains('р0301')) {
-      return 'В диагностике есть критичная ошибка P0301 — пропуски зажигания в первом цилиндре. Обычно стоит проверить свечу, катушку, форсунку и компрессию. После backend смогу смотреть историю ошибок и частоту повторений.';
-    }
-
-    if (normalized.contains('расход') ||
-        normalized.contains('бенз') ||
-        normalized.contains('заправ')) {
-      return 'По mock-данным расходы за март составляют около 13 600 ₽. Самая частая категория — заправки. Когда появится БД, я смогу строить аналитику по месяцам, категориям и среднему расходу.';
-    }
-
-    if (normalized.contains('документ') ||
-        normalized.contains('осаго') ||
-        normalized.contains('птс') ||
-        normalized.contains('права')) {
-      return 'Документы лучше хранить с датой окончания и прикреплённым файлом. Я смогу напоминать об ОСАГО, правах, диагностической карте и сервисных документах.';
-    }
-
-    if (normalized.contains('пробег') ||
-        normalized.contains('машин') ||
-        normalized.contains('авто')) {
-      return 'Сейчас автомобиль хранится в mock-данных гаража. После backend можно будет сохранять несколько машин, историю пробега, документы, расходы и диагностику отдельно по каждому авто.';
-    }
-
-    return 'Пока я работаю в mock-режиме. После подключения backend и БД смогу отвечать на основе реальных данных: гаража, расходов, документов, календаря и диагностики.';
+    throw Exception('Backend вернул некорректный JSON');
   }
-  
+
+  void _ensureSuccess(http.Response response) {
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return;
+    }
+
+    if (_looksLikeHtml(response.body)) {
+      throw Exception(
+        'Backend вернул HTML вместо JSON. Проверь $_baseUrl/ai/messages и подключение aiRoutes.',
+      );
+    }
+
+    String? backendMessage;
+
+    try {
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is Map<String, dynamic>) {
+        final message = decoded['message'] ?? decoded['error'];
+
+        if (message is String && message.trim().isNotEmpty) {
+          backendMessage = message.trim();
+        }
+      }
+    } catch (_) {}
+
+    if (backendMessage != null) {
+      throw Exception(backendMessage);
+    }
+
+    throw Exception(
+      'Ошибка AI: ${response.statusCode} ${response.reasonPhrase ?? ''}',
+    );
+  }
+
+  bool _looksLikeHtml(String body) {
+    final normalized = body.trimLeft().toLowerCase();
+
+    return normalized.startsWith('<!doctype html') ||
+        normalized.startsWith('<html');
+  }
+
+  static String _normalizeBaseUrl(String value) {
+    final trimmed = value.trim();
+
+    if (trimmed.endsWith('/')) {
+      return trimmed.substring(0, trimmed.length - 1);
+    }
+
+    return trimmed;
+  }
 }

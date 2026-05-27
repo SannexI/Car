@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:client/shared/events/app_refresh_bus.dart';
 import 'package:client/shared/widgets/drawer/app_drawer.dart';
 import 'package:flutter/material.dart';
 
@@ -19,17 +22,88 @@ class DiagnosticsPage extends StatefulWidget {
 
 class _DiagnosticsPageState extends State<DiagnosticsPage> {
   final DiagnosticsController _controller = DiagnosticsController();
+  StreamSubscription<void>? _diagnosticsChangedSubscription;
+  int _handledDiagnosticsRevision = 0;
 
   @override
   void initState() {
     super.initState();
+
+    _handledDiagnosticsRevision = AppRefreshBus.diagnosticsRevision;
     _controller.loadDiagnostics();
+
+    _diagnosticsChangedSubscription = 
+    AppRefreshBus.diagnosticsChangedStream.listen((_) {
+      _handleDiagnosticsChanged();
+    });
   }
 
   @override
   void dispose() {
+    _diagnosticsChangedSubscription?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _handleDiagnosticsChanged() {
+    if (!mounted) {
+      return;
+    }
+    if(_handledDiagnosticsRevision == AppRefreshBus.diagnosticsRevision) {
+      return;
+    }
+    _handledDiagnosticsRevision = AppRefreshBus.diagnosticsRevision;
+    _controller.loadDiagnostics();
+  }
+
+  Future<void> _openAddDiagnosticPage() async {
+    final newRecord = await Navigator.push<DiagnosticRecord>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const DiagnosticFormPage(),
+      ),
+    );
+
+    if (newRecord == null) return;
+
+    final createdRecord = await _controller.addRecord(newRecord);
+
+    if (!mounted) return;
+
+    if (createdRecord == null) {
+      _showMessage(
+        _controller.actionErrorMessage ?? 'Не удалось добавить диагностику',
+      );
+      return;
+    }
+
+    _showMessage('Запись диагностики добавлена');
+  }
+
+  Future<void> _openDetailsPage(DiagnosticRecord record) async {
+    await Navigator.push<DiagnosticRecord>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DiagnosticDetailsPage(
+          record: record,
+          controller: _controller,
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+
+    await _controller.loadDiagnostics();
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+      ),
+    );
   }
 
   @override
@@ -95,7 +169,6 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
         child: Column(
           children: [
             _buildHeader(scaffoldContext),
-
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
@@ -103,13 +176,9 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildSummaryCards(),
-
                     const SizedBox(height: 14),
-
                     _buildFilters(),
-
                     const SizedBox(height: 14),
-
                     const Text(
                       'История диагностики',
                       style: TextStyle(
@@ -118,9 +187,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-
                     const SizedBox(height: 10),
-
                     Expanded(
                       child: _buildDiagnosticsList(),
                     ),
@@ -171,9 +238,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
               ),
             ),
           ),
-
           const SizedBox(width: 12),
-
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,10 +262,9 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
               ],
             ),
           ),
-
           InkWell(
             borderRadius: BorderRadius.circular(14),
-            onTap: _openAddDiagnosticPage,
+            onTap: _controller.isActionLoading ? null : _openAddDiagnosticPage,
             child: Container(
               width: 42,
               height: 42,
@@ -208,10 +272,18 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
                 color: Colors.white.withOpacity(0.08),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(
-                Icons.add,
-                color: Colors.white,
-              ),
+              child: _controller.isActionLoading
+                  ? const Padding(
+                      padding: EdgeInsets.all(11),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.add,
+                      color: Colors.white,
+                    ),
             ),
           ),
         ],
@@ -229,9 +301,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
             color: const Color(0xFFFF5252),
           ),
         ),
-
         const SizedBox(width: 10),
-
         Expanded(
           child: _summaryCard(
             title: 'Критичные',
@@ -239,9 +309,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
             color: const Color(0xFFFFC107),
           ),
         ),
-
         const SizedBox(width: 10),
-
         Expanded(
           child: _summaryCard(
             title: 'Устранено',
@@ -364,33 +432,5 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
         );
       },
     );
-  }
-
-  Future<void> _openAddDiagnosticPage() async {
-    final newRecord = await Navigator.push<DiagnosticRecord>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const DiagnosticFormPage(),
-      ),
-    );
-
-    if (newRecord != null) {
-      _controller.addRecord(newRecord);
-    }
-  }
-
-  Future<void> _openDetailsPage(DiagnosticRecord record) async {
-    final updatedRecord = await Navigator.push<DiagnosticRecord>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => DiagnosticDetailsPage(
-          record: record,
-        ),
-      ),
-    );
-
-    if (updatedRecord != null) {
-      _controller.updateRecord(updatedRecord);
-    }
   }
 }

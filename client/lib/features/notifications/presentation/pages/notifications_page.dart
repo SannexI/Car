@@ -49,7 +49,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 child: Column(
                   children: [
                     _buildHeader(),
-
+                    if (_controller.isRefreshing)
+                      const LinearProgressIndicator(
+                        minHeight: 2,
+                        backgroundColor: Colors.transparent,
+                      ),
                     Expanded(
                       child: _buildContent(),
                     ),
@@ -88,7 +92,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
               color: Colors.white,
             ),
           ),
-
           Expanded(
             child: Text(
               _controller.unreadCount > 0
@@ -101,15 +104,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
               ),
             ),
           ),
-
           TextButton(
-            onPressed: _controller.notifications.isEmpty
-                ? null
-                : _controller.markAllAsRead,
-            child: const Text(
+            onPressed: _controller.hasUnread ? _controller.markAllAsRead : null,
+            child: Text(
               'Прочитано',
               style: TextStyle(
-                color: Color(0xFF8EA2FF),
+                color: _controller.hasUnread
+                    ? const Color(0xFF8EA2FF)
+                    : Colors.white24,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -126,39 +128,51 @@ class _NotificationsPageState extends State<NotificationsPage> {
       );
     }
 
-    if (_controller.errorMessage != null) {
-      return Center(
-        child: Text(
-          _controller.errorMessage!,
-          style: const TextStyle(color: Colors.redAccent),
-        ),
+    if (_controller.errorMessage != null && _controller.notifications.isEmpty) {
+      return _ErrorState(
+        message: _controller.errorMessage!,
+        onRetry: _controller.refresh,
       );
     }
 
     if (_controller.notifications.isEmpty) {
-      return const Center(
-        child: Text(
-          'Уведомлений пока нет',
-          style: TextStyle(
-            color: Colors.white54,
-            fontSize: 14,
-          ),
+      return RefreshIndicator(
+        onRefresh: _controller.refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            SizedBox(height: 220),
+            Center(
+              child: Text(
+                'Уведомлений пока нет',
+                style: TextStyle(
+                  color: Colors.white54,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.all(14),
-      itemCount: _controller.notifications.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        final notification = _controller.notifications[index];
+    return RefreshIndicator(
+      onRefresh: _controller.refresh,
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(14),
+        itemCount: _controller.notifications.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        itemBuilder: (context, index) {
+          final notification = _controller.notifications[index];
 
-        return NotificationCard(
-          notification: notification,
-          onTap: () => _handleNotificationTap(notification),
-        );
-      },
+          return NotificationCard(
+            notification: notification,
+            onTap: () => _handleNotificationTap(notification),
+            onDelete: () => _controller.deleteNotification(notification.id),
+          );
+        },
+      ),
     );
   }
 
@@ -210,6 +224,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
         );
         break;
 
+      case 'garage':
+      case 'system':
+        Navigator.pop(context);
+        break;
+
+      case 'ai':
+      case 'settings':
       default:
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -217,5 +238,49 @@ class _NotificationsPageState extends State<NotificationsPage> {
           ),
         );
     }
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  final String message;
+  final Future<void> Function() onRetry;
+
+  const _ErrorState({
+    required this.message,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.error_outline,
+              color: Colors.redAccent,
+              size: 34,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.redAccent,
+                fontSize: 13,
+                height: 1.3,
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextButton(
+              onPressed: onRetry,
+              child: const Text('Повторить'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

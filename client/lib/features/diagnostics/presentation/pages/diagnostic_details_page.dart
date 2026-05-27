@@ -1,18 +1,25 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../../../core/config/api_config.dart';
 
 import '../../domain/entities/diagnostic_attachment.dart';
 import '../../domain/entities/diagnostic_record.dart';
+import '../helpers/diagnostic_file_opener.dart';
+import '../state/diagnostics_controller.dart';
 import '../widgets/diagnostic_attachment_tile.dart';
 import '../widgets/diagnostic_status_chip.dart';
 import 'diagnostic_form_page.dart';
 
 class DiagnosticDetailsPage extends StatefulWidget {
   final DiagnosticRecord record;
+  final DiagnosticsController controller;
 
   const DiagnosticDetailsPage({
     super.key,
     required this.record,
+    required this.controller,
   });
 
   @override
@@ -22,10 +29,227 @@ class DiagnosticDetailsPage extends StatefulWidget {
 class _DiagnosticDetailsPageState extends State<DiagnosticDetailsPage> {
   late DiagnosticRecord _record;
 
+  DiagnosticsController get _controller => widget.controller;
+
   @override
   void initState() {
     super.initState();
     _record = widget.record;
+  }
+
+  Future<void> _openEditPage() async {
+    final editedRecord = await Navigator.push<DiagnosticRecord>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DiagnosticFormPage(
+          initialRecord: _record,
+        ),
+      ),
+    );
+
+    if (editedRecord == null) return;
+
+    final updatedRecord = await _controller.updateRecord(editedRecord);
+
+    if (!mounted) return;
+
+    if (updatedRecord == null) {
+      _showMessage(
+        _controller.actionErrorMessage ?? 'Не удалось обновить диагностику',
+      );
+      return;
+    }
+
+    setState(() {
+      _record = updatedRecord;
+    });
+
+    _showMessage('Диагностика обновлена');
+  }
+
+  Future<void> _pickAttachmentFile() async {
+    final result = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+      allowMultiple: false,
+      withData: true,
+    );
+
+    if (result == null || result.files.isEmpty) return;
+
+    final file = result.files.single;
+
+    if (file.bytes == null) {
+      _showMessage('Не удалось прочитать файл');
+      return;
+    }
+
+    const maxFileSize = 10 * 1024 * 1024;
+
+    if (file.bytes!.length > maxFileSize) {
+      _showMessage('Файл слишком большой. Максимум 10 МБ');
+      return;
+    }
+
+    final attachment = await _controller.uploadAttachment(
+      recordId: _record.id,
+      fileName: file.name,
+      bytes: file.bytes!,
+    );
+
+    if (!mounted) return;
+
+    if (attachment == null) {
+      _showMessage(
+        _controller.actionErrorMessage ?? 'Не удалось загрузить вложение',
+      );
+      return;
+    }
+
+    setState(() {
+      _record = _record.copyWith(
+        attachments: [
+          attachment,
+          ..._record.attachments,
+        ],
+      );
+    });
+
+    _showMessage('Вложение добавлено');
+  }
+
+  Future<void> _openAttachment(DiagnosticAttachment attachment) async {
+    if (kIsWeb) {
+      final url =
+          '${ApiConfig.baseUrl}/diagnostics/${_record.id}/attachments/${attachment.id}/file';
+
+      await openDiagnosticFileUrl(url: url);
+      return;
+    }
+
+    final fileData = await _controller.downloadAttachment(
+      recordId: _record.id,
+      attachmentId: attachment.id,
+    );
+
+    if (!mounted) return;
+
+    if (fileData == null) {
+      _showMessage(
+        _controller.actionErrorMessage ?? 'Не удалось открыть вложение',
+      );
+      return;
+    }
+
+    try {
+      await openDiagnosticFileBytes(
+        bytes: fileData.bytes,
+        fileName: fileData.fileName,
+        contentType: fileData.contentType,
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      _showMessage(
+        e.toString().replaceFirst('Exception: ', ''),
+      );
+    }
+  }
+  Future<void> _deleteAttachment(String attachmentId) async {
+    final success = await _controller.deleteAttachment(
+      recordId: _record.id,
+      attachmentId: attachmentId,
+    );
+
+    if (!mounted) return;
+
+    if (!success) {
+      _showMessage(
+        _controller.actionErrorMessage ?? 'Не удалось удалить вложение',
+      );
+      return;
+    }
+
+    setState(() {
+      _record = _record.copyWith(
+        attachments: _record.attachments.where((attachment) {
+          return attachment.id != attachmentId;
+        }).toList(),
+      );
+    });
+
+    _showMessage('Вложение удалено');
+  }
+
+  Future<void> _deleteRecord() async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF1A1C20),
+          title: const Text(
+            'Удалить диагностику?',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          content: const Text(
+            'Запись и все её вложения будут удалены.',
+            style: TextStyle(
+              color: Colors.white70,
+              height: 1.35,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text(
+                'Удалить',
+                style: TextStyle(color: Color(0xFFFF5252)),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldDelete != true) return;
+
+    final success = await _controller.deleteRecord(_record.id);
+
+    if (!mounted) return;
+
+    if (!success) {
+      _showMessage(
+        _controller.actionErrorMessage ?? 'Не удалось удалить диагностику',
+      );
+      return;
+    }
+
+    Navigator.pop(context, null);
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+      ),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year.toString();
+
+    return '$day.$month.$year';
   }
 
   @override
@@ -48,7 +272,6 @@ class _DiagnosticDetailsPageState extends State<DiagnosticDetailsPage> {
               child: Column(
                 children: [
                   _buildHeader(),
-
                   Expanded(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(16),
@@ -56,27 +279,21 @@ class _DiagnosticDetailsPageState extends State<DiagnosticDetailsPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _buildMainInfo(),
-
                           const SizedBox(height: 16),
-
                           _infoBlock(
                             title: 'Описание',
                             text: _record.description,
                           ),
-
                           const SizedBox(height: 12),
-
                           _infoBlock(
                             title: 'Рекомендация',
-                            text: _record.recommendation,
+                            text: _record.recommendation.trim().isEmpty
+                                ? 'Рекомендация не указана'
+                                : _record.recommendation,
                           ),
-
                           const SizedBox(height: 18),
-
                           _buildAttachmentsHeader(),
-
                           const SizedBox(height: 10),
-
                           _buildAttachmentsList(),
                         ],
                       ),
@@ -93,7 +310,7 @@ class _DiagnosticDetailsPageState extends State<DiagnosticDetailsPage> {
 
   Widget _buildHeader() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 16, 16, 16),
+      padding: const EdgeInsets.fromLTRB(8, 16, 8, 16),
       decoration: const BoxDecoration(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(18),
@@ -116,7 +333,6 @@ class _DiagnosticDetailsPageState extends State<DiagnosticDetailsPage> {
               color: Colors.white,
             ),
           ),
-
           const Expanded(
             child: Text(
               'Детали диагностики',
@@ -127,12 +343,18 @@ class _DiagnosticDetailsPageState extends State<DiagnosticDetailsPage> {
               ),
             ),
           ),
-
           IconButton(
-            onPressed: _openEditPage,
+            onPressed: _controller.isActionLoading ? null : _openEditPage,
             icon: const Icon(
               Icons.edit,
               color: Colors.white,
+            ),
+          ),
+          IconButton(
+            onPressed: _controller.isActionLoading ? null : _deleteRecord,
+            icon: const Icon(
+              Icons.delete_outline,
+              color: Color(0xFFFF5252),
             ),
           ),
         ],
@@ -165,9 +387,7 @@ class _DiagnosticDetailsPageState extends State<DiagnosticDetailsPage> {
               fontWeight: FontWeight.w800,
             ),
           ),
-
           const SizedBox(height: 10),
-
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -191,11 +411,9 @@ class _DiagnosticDetailsPageState extends State<DiagnosticDetailsPage> {
               ),
             ],
           ),
-
           const SizedBox(height: 12),
-
           Text(
-            'Дата: ${_record.date.day}.${_record.date.month}.${_record.date.year}',
+            'Дата: ${_formatDate(_record.date)}',
             style: const TextStyle(
               color: Colors.white54,
               fontSize: 13,
@@ -228,9 +446,7 @@ class _DiagnosticDetailsPageState extends State<DiagnosticDetailsPage> {
               fontWeight: FontWeight.w700,
             ),
           ),
-
           const SizedBox(height: 8),
-
           Text(
             text,
             style: const TextStyle(
@@ -249,7 +465,7 @@ class _DiagnosticDetailsPageState extends State<DiagnosticDetailsPage> {
       children: [
         const Expanded(
           child: Text(
-            'PDF-вложения',
+            'Вложения',
             style: TextStyle(
               color: Colors.white,
               fontSize: 18,
@@ -257,10 +473,9 @@ class _DiagnosticDetailsPageState extends State<DiagnosticDetailsPage> {
             ),
           ),
         ),
-
         InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: _pickPdfFile,
+          onTap: _controller.isActionLoading ? null : _pickAttachmentFile,
           child: Container(
             padding: const EdgeInsets.symmetric(
               horizontal: 12,
@@ -304,7 +519,7 @@ class _DiagnosticDetailsPageState extends State<DiagnosticDetailsPage> {
           borderRadius: BorderRadius.circular(14),
         ),
         child: const Text(
-          'PDF-файлы пока не прикреплены',
+          'Файлы пока не прикреплены',
           style: TextStyle(
             color: Colors.white54,
             fontSize: 14,
@@ -319,76 +534,13 @@ class _DiagnosticDetailsPageState extends State<DiagnosticDetailsPage> {
           padding: const EdgeInsets.only(bottom: 10),
           child: DiagnosticAttachmentTile(
             attachment: attachment,
+            onOpenTap: () => _openAttachment(attachment),
             onDeleteTap: () => _deleteAttachment(attachment.id),
           ),
         );
       }).toList(),
     );
   }
-
-  Future<void> _openEditPage() async {
-    final updatedRecord = await Navigator.push<DiagnosticRecord>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => DiagnosticFormPage(
-          initialRecord: _record,
-        ),
-      ),
-    );
-
-    if (updatedRecord != null) {
-      setState(() {
-        _record = updatedRecord;
-      });
-    }
-  }
-
-  Future<void> _pickPdfFile() async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['pdf'],
-      allowMultiple: false,
-    );
-
-    if (result == null || result.files.isEmpty) {
-      return;
-    }
-
-    final file = result.files.single;
-
-    if (file.path == null) {
-      return;
-    }
-
-    final attachment = DiagnosticAttachment(
-      id: 'attach_${DateTime.now().millisecondsSinceEpoch}',
-      title: file.name.replaceAll('.pdf', ''),
-      fileName: file.name,
-      filePath: file.path!,
-      type: 'pdf',
-      addedAt: DateTime.now(),
-    );
-
-    setState(() {
-      _record = _record.copyWith(
-        attachments: [
-          ..._record.attachments,
-          attachment,
-        ],
-      );
-    });
-  }
-
-  void _deleteAttachment(String attachmentId) {
-    setState(() {
-      _record = _record.copyWith(
-        attachments: _record.attachments.where((attachment) {
-          return attachment.id != attachmentId;
-        }).toList(),
-      );
-    });
-  }
-
 
   Color _severityColor(String severity) {
     switch (severity) {

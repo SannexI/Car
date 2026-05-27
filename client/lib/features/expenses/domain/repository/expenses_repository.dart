@@ -7,7 +7,7 @@ abstract class ExpensesRepository {
   Future<List<ExpenseEntry>> getExpenses({
     required String month,
   });
-  
+
   Future<ExpenseSummary> getExpenseSummary({
     required String month,
   });

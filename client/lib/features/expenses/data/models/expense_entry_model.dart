@@ -19,7 +19,7 @@ class ExpenseEntryModel extends ExpenseEntry {
     final rawDescription = json['note'] ?? json['description'];
 
     return ExpenseEntryModel(
-      id: json['id'] as String,
+      id: json['id'] as String? ?? '',
       amount: _toDouble(json['amount']),
       category: _expenseCategoryFromBackend(json['category'] as String?),
       title: json['title'] as String? ?? 'Расход',
@@ -38,6 +38,21 @@ class ExpenseEntryModel extends ExpenseEntry {
     return ExpenseEntryModel.fromJson(map);
   }
 
+  factory ExpenseEntryModel.fromEntity(ExpenseEntry entry) {
+    return ExpenseEntryModel(
+      id: entry.id,
+      amount: entry.amount,
+      category: entry.category,
+      date: entry.date,
+      title: entry.title,
+      description: entry.description,
+      odometer: entry.odometer,
+      liters: entry.liters,
+      fuelType: entry.fuelType,
+      distanceKm: entry.distanceKm,
+    );
+  }
+
   Map<String, dynamic> toCreateJson({
     required String vehicleId,
   }) {
@@ -53,9 +68,7 @@ class ExpenseEntryModel extends ExpenseEntry {
 
     if (distanceKm != null) {
       json['distanceKm'] = distanceKm;
-    }
-
-    if (distanceKm == null && odometer != null) {
+    } else if (odometer != null) {
       json['odometer'] = odometer;
     }
 
@@ -82,9 +95,7 @@ class ExpenseEntryModel extends ExpenseEntry {
 
     if (distanceKm != null) {
       json['distanceKm'] = distanceKm;
-    }
-
-    if (distanceKm == null && odometer != null) {
+    } else if (odometer != null) {
       json['odometer'] = odometer;
     }
 
@@ -111,6 +122,7 @@ class ExpenseEntryModel extends ExpenseEntry {
 
   static double? _toDoubleOrNull(dynamic value) {
     if (value == null) return null;
+
     if (value is num) return value.toDouble();
 
     if (value is String) {
@@ -122,46 +134,48 @@ class ExpenseEntryModel extends ExpenseEntry {
 
   static int? _toIntOrNull(dynamic value) {
     if (value == null) return null;
+
     if (value is int) return value;
+
     if (value is num) return value.toInt();
-    if (value is String) return int.tryParse(value);
+
+    if (value is String) {
+      return int.tryParse(value);
+    }
 
     return null;
   }
 
-  static String _expenseCategoryToBackend(String category) {
-    switch (category) {
+  static String _expenseCategoryFromBackend(String? value) {
+    switch (value?.toUpperCase()) {
+      case 'FUEL':
+        return 'fuel';
+      case 'SERVICE':
+      case 'REPAIR':
+        return 'service';
+      case 'TUNING':
+        return 'parts';
+      case 'INSURANCE':
+      case 'TAX':
+      case 'PARKING':
+      case 'WASH':
+      case 'OTHER':
+      default:
+        return 'other';
+    }
+  }
+
+  static String _expenseCategoryToBackend(String value) {
+    switch (value) {
       case 'fuel':
         return 'FUEL';
       case 'service':
         return 'SERVICE';
       case 'parts':
-        return 'REPAIR';
+        return 'TUNING';
       case 'other':
-        return 'OTHER';
       default:
         return 'OTHER';
-    }
-  }
-
-  static String _expenseCategoryFromBackend(String? category) {
-    switch (category) {
-      case 'FUEL':
-        return 'fuel';
-      case 'SERVICE':
-        return 'service';
-      case 'REPAIR':
-        return 'parts';
-      case 'OTHER':
-        return 'other';
-      case 'WASH':
-      case 'PARKING':
-      case 'INSURANCE':
-      case 'TAX':
-      case 'TUNING':
-        return 'other';
-      default:
-        return 'other';
     }
   }
 }

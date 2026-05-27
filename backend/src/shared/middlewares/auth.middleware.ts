@@ -1,20 +1,44 @@
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 import jwt from 'jsonwebtoken';
+
 import { AppError } from '../errors/app-error';
+
 import {
   AuthJwtPayload,
   AuthUser,
   RequestWithAuthUser,
 } from '../types/auth.types';
 
-function extractBearerToken(req: Request): string {
+const ACCESS_TOKEN_COOKIE_NAME = 'accessToken';
+
+function extractBearerToken(req: Request): string | null {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    throw new AppError(401, 'Authorization token is required');
+    return null;
   }
 
   const token = authHeader.split(' ')[1];
+
+  if (!token) {
+    return null;
+  }
+
+  return token;
+}
+
+function extractCookieToken(req: Request): string | null {
+  const cookies = (
+    req as Request & {
+      cookies?: Record<string, string | undefined>;
+    }
+  ).cookies;
+
+  return cookies?.[ACCESS_TOKEN_COOKIE_NAME] ?? null;
+}
+
+function extractToken(req: Request): string {
+  const token = extractBearerToken(req) ?? extractCookieToken(req);
 
   if (!token) {
     throw new AppError(401, 'Authorization token is required');
@@ -70,10 +94,10 @@ export function getAuthUser(req: Request): AuthUser {
 export const authMiddleware: RequestHandler = (
   req,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): void => {
   try {
-    const token = extractBearerToken(req);
+    const token = extractToken(req);
     const payload = verifyToken(token);
 
     setAuthUser(req, {

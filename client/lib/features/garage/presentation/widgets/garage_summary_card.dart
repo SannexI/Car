@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
+
 enum GarageSummaryCardType {
   maintenance,
   expenses,
@@ -50,22 +52,28 @@ class GarageSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (type) {
       case GarageSummaryCardType.maintenance:
-        return _buildMaintenanceCard();
+        return _buildMaintenanceCard(context);
       case GarageSummaryCardType.expenses:
-        return _buildExpensesCard();
+        return _buildExpensesCard(context);
     }
   }
 
-  Widget _buildMaintenanceCard() {
+  Widget _buildMaintenanceCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final cardColor = _cardColor(context);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1C20),
+        color: cardColor,
         borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: colors.onSurface.withOpacity(0.06),
+        ),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
@@ -73,15 +81,15 @@ class GarageSummaryCard extends StatelessWidget {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF20232A),
+                  color: colors.primary.withOpacity(0.10),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: Colors.white.withOpacity(0.22),
+                    color: colors.onSurface.withOpacity(0.16),
                   ),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.priority_high_rounded,
-                  color: Colors.white,
+                  color: colors.onSurface,
                   size: 18,
                 ),
               ),
@@ -89,8 +97,8 @@ class GarageSummaryCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title ?? '',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: colors.onSurface,
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                     height: 1.1,
@@ -99,47 +107,64 @@ class GarageSummaryCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.only(left: 36),
-            child: Text(
-              subtitle ?? '',
-              textAlign: TextAlign.left,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.72),
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                height: 1.25,
-              ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle ?? '',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurface.withOpacity(0.68),
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(height: 14),
-          _smallActionButton(
-            text: 'Открыть',
-            onTap: onOpenTap,
-            filled: true,
-            fullWidth: true,
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text(
+                'Запланировано',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.success,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _smallActionButton(
+                  context: context,
+                  text: 'Открыть',
+                  onTap: onOpenTap,
+                  filled: true,
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildExpensesCard() {
+  Widget _buildExpensesCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final cardColor = _cardColor(context);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1C20),
+        color: cardColor,
         borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: colors.onSurface.withOpacity(0.06),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Расходы:',
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.82),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurface.withOpacity(0.76),
               fontSize: 15,
               fontWeight: FontWeight.w500,
             ),
@@ -150,11 +175,11 @@ class GarageSummaryCard extends StatelessWidget {
               InkWell(
                 borderRadius: BorderRadius.circular(16),
                 onTap: onPreviousTap,
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
                   child: Icon(
                     Icons.chevron_left_rounded,
-                    color: Colors.white70,
+                    color: colors.onSurface.withOpacity(0.70),
                     size: 28,
                   ),
                 ),
@@ -163,8 +188,8 @@ class GarageSummaryCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '${_formatAmount(amount ?? 0)} ₽',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: colors.onSurface,
                     fontSize: 30,
                     fontWeight: FontWeight.w800,
                     fontStyle: FontStyle.italic,
@@ -179,14 +204,14 @@ class GarageSummaryCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     border: Border(
                       left: BorderSide(
-                        color: Colors.white.withOpacity(0.30),
+                        color: colors.onSurface.withOpacity(0.24),
                         width: 2,
                       ),
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.show_chart_rounded,
-                    color: Colors.white,
+                    color: colors.onSurface,
                     size: 42,
                   ),
                 ),
@@ -195,11 +220,11 @@ class GarageSummaryCard extends StatelessWidget {
               InkWell(
                 borderRadius: BorderRadius.circular(16),
                 onTap: onNextTap,
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
                   child: Icon(
                     Icons.chevron_right_rounded,
-                    color: Colors.white70,
+                    color: colors.onSurface.withOpacity(0.70),
                     size: 28,
                   ),
                 ),
@@ -209,8 +234,8 @@ class GarageSummaryCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             monthLabel ?? '',
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.64),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurface.withOpacity(0.58),
               fontSize: 15,
               fontWeight: FontWeight.w500,
             ),
@@ -221,36 +246,50 @@ class GarageSummaryCard extends StatelessWidget {
   }
 
   Widget _smallActionButton({
+    required BuildContext context,
     required String text,
     VoidCallback? onTap,
     bool filled = false,
-    bool fullWidth = false,
   }) {
-    return SizedBox(
-      width: fullWidth ? double.infinity : null,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Container(
-          height: 34,
-          decoration: BoxDecoration(
-            color: filled
-                ? const Color(0xFF1D2248)
-                : const Color(0xFF26282C),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            text,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.94),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    final backgroundColor = isDark
+        ? (filled ? AppColors.darkBlueButton : AppColors.darkButton)
+        : (filled ? colors.primary.withOpacity(0.12) : AppColors.lightButton);
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        height: 32,
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          text,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: isDark ? Colors.white : colors.onSurface,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
     );
+  }
+
+  Color _cardColor(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    if (theme.brightness == Brightness.dark) {
+      return AppColors.darkCard;
+    }
+
+    return colors.surface;
   }
 
   static String _formatAmount(double value) {

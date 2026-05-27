@@ -34,12 +34,18 @@ class _DiagnosticFormPageState extends State<DiagnosticFormPage> {
     final record = widget.initialRecord;
 
     _titleController = TextEditingController(text: record?.title ?? '');
-    _descriptionController = TextEditingController(text: record?.description ?? '');
-    _recommendationController = TextEditingController(text: record?.recommendation ?? '');
+    _descriptionController = TextEditingController(
+      text: record?.description ?? '',
+    );
+    _recommendationController = TextEditingController(
+      text: record?.recommendation ?? '',
+    );
     _mileageController = TextEditingController(
       text: record?.mileage.toString() ?? '',
     );
-    _errorCodeController = TextEditingController(text: record?.errorCode ?? '');
+    _errorCodeController = TextEditingController(
+      text: record?.errorCode ?? '',
+    );
 
     _selectedDate = record?.date ?? DateTime.now();
     _selectedSeverity = record?.severity ?? 'warning';
@@ -54,6 +60,67 @@ class _DiagnosticFormPageState extends State<DiagnosticFormPage> {
     _mileageController.dispose();
     _errorCodeController.dispose();
     super.dispose();
+  }
+
+  void _save() {
+    final title = _titleController.text.trim();
+    final description = _descriptionController.text.trim();
+    final recommendation = _recommendationController.text.trim();
+    final mileageText = _mileageController.text.trim();
+    final errorCode = _errorCodeController.text.trim();
+
+    if (title.length < 2) {
+      _showMessage('Введите название проблемы');
+      return;
+    }
+
+    if (description.length < 2) {
+      _showMessage('Введите описание проблемы');
+      return;
+    }
+
+    final mileage = int.tryParse(mileageText);
+
+    if (mileage == null || mileage < 0) {
+      _showMessage('Введите корректный пробег');
+      return;
+    }
+
+    final oldRecord = widget.initialRecord;
+
+    final record = DiagnosticRecord(
+      id: oldRecord?.id ?? '',
+      vehicleId: oldRecord?.vehicleId,
+      title: title,
+      description: description,
+      recommendation: recommendation,
+      date: _selectedDate,
+      mileage: mileage,
+      severity: _selectedSeverity,
+      status: _selectedStatus,
+      errorCode: errorCode.isEmpty ? null : errorCode,
+      attachments: oldRecord?.attachments ?? const [],
+    );
+
+    Navigator.pop(context, record);
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+      ),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year.toString();
+
+    return '$day.$month.$year';
   }
 
   @override
@@ -71,7 +138,6 @@ class _DiagnosticFormPageState extends State<DiagnosticFormPage> {
             child: Column(
               children: [
                 _buildHeader(),
-
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(16),
@@ -81,44 +147,32 @@ class _DiagnosticFormPageState extends State<DiagnosticFormPage> {
                           controller: _titleController,
                           hint: 'Название проблемы',
                         ),
-
                         const SizedBox(height: 12),
-
                         _textField(
                           controller: _descriptionController,
                           hint: 'Описание',
                           maxLines: 3,
                         ),
-
                         const SizedBox(height: 12),
-
                         _textField(
                           controller: _recommendationController,
                           hint: 'Рекомендация',
                           maxLines: 3,
                         ),
-
                         const SizedBox(height: 12),
-
                         _textField(
                           controller: _mileageController,
                           hint: 'Пробег',
                           keyboardType: TextInputType.number,
                         ),
-
                         const SizedBox(height: 12),
-
                         _textField(
                           controller: _errorCodeController,
                           hint: 'Код ошибки, например P0301',
                         ),
-
                         const SizedBox(height: 12),
-
                         _datePicker(),
-
                         const SizedBox(height: 12),
-
                         _dropdown(
                           label: 'Важность',
                           value: _selectedSeverity,
@@ -133,9 +187,7 @@ class _DiagnosticFormPageState extends State<DiagnosticFormPage> {
                             });
                           },
                         ),
-
                         const SizedBox(height: 12),
-
                         _dropdown(
                           label: 'Статус',
                           value: _selectedStatus,
@@ -149,9 +201,7 @@ class _DiagnosticFormPageState extends State<DiagnosticFormPage> {
                             });
                           },
                         ),
-
                         const SizedBox(height: 22),
-
                         SizedBox(
                           width: double.infinity,
                           height: 50,
@@ -164,7 +214,9 @@ class _DiagnosticFormPageState extends State<DiagnosticFormPage> {
                             ),
                             onPressed: _save,
                             child: Text(
-                              isEditing ? 'Сохранить изменения' : 'Добавить запись',
+                              isEditing
+                                  ? 'Сохранить изменения'
+                                  : 'Добавить запись',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
@@ -209,7 +261,6 @@ class _DiagnosticFormPageState extends State<DiagnosticFormPage> {
               color: Colors.white,
             ),
           ),
-
           Expanded(
             child: Text(
               isEditing ? 'Редактирование' : 'Новая диагностика',
@@ -281,7 +332,7 @@ class _DiagnosticFormPageState extends State<DiagnosticFormPage> {
             ),
             const SizedBox(width: 10),
             Text(
-              '${_selectedDate.day}.${_selectedDate.month}.${_selectedDate.year}',
+              _formatDate(_selectedDate),
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 14,
@@ -315,7 +366,7 @@ class _DiagnosticFormPageState extends State<DiagnosticFormPage> {
           items: items.entries.map((entry) {
             return DropdownMenuItem<String>(
               value: entry.key,
-              child: Text(entry.value),
+              child: Text('$label: ${entry.value}'),
             );
           }).toList(),
           onChanged: (newValue) {
@@ -326,34 +377,5 @@ class _DiagnosticFormPageState extends State<DiagnosticFormPage> {
         ),
       ),
     );
-  }
-
-  void _save() {
-    final title = _titleController.text.trim();
-    final description = _descriptionController.text.trim();
-    final recommendation = _recommendationController.text.trim();
-    final mileage = int.tryParse(_mileageController.text.trim()) ?? 0;
-    final errorCode = _errorCodeController.text.trim();
-
-    if (title.isEmpty || description.isEmpty || recommendation.isEmpty) {
-      return;
-    }
-
-    final oldRecord = widget.initialRecord;
-
-    final record = DiagnosticRecord(
-      id: oldRecord?.id ?? 'diag_${DateTime.now().millisecondsSinceEpoch}',
-      title: title,
-      description: description,
-      recommendation: recommendation,
-      date: _selectedDate,
-      mileage: mileage,
-      severity: _selectedSeverity,
-      status: _selectedStatus,
-      errorCode: errorCode.isEmpty ? null : errorCode,
-      attachments: oldRecord?.attachments ?? const [],
-    );
-
-    Navigator.pop(context, record);
   }
 }

@@ -14,6 +14,8 @@ class ExpensesRepositoryImpl implements ExpensesRepository {
   final http.Client _client;
   final AuthTokenStorage _tokenStorage;
 
+  String? _cachedPrimaryVehicleId;
+
   ExpensesRepositoryImpl({
     http.Client? client,
     AuthTokenStorage? tokenStorage,
@@ -199,26 +201,16 @@ class ExpensesRepositoryImpl implements ExpensesRepository {
   @override
   Future<ExpenseEntry> updateExpense(ExpenseEntry entry) async {
     final token = await _getToken();
-
-    final model = ExpenseEntryModel(
-      id: entry.id,
-      amount: entry.amount,
-      category: entry.category,
-      date: entry.date,
-      title: entry.title,
-      description: entry.description,
-      odometer: entry.odometer,
-      distanceKm: entry.distanceKm,
-      liters: entry.liters,
-      fuelType: entry.fuelType,
-    );
+    final model = ExpenseEntryModel.fromEntity(entry);
 
     final uri = Uri.parse('${ApiConfig.baseUrl}/expenses/${entry.id}');
 
     final response = await _client.patch(
       uri,
       headers: _headers(token),
-      body: jsonEncode(model.toUpdateJson()),
+      body: jsonEncode(
+        model.toUpdateJson(),
+      ),
     );
 
     final data = _decodeResponseBody(response.body);
@@ -267,6 +259,11 @@ class ExpensesRepositoryImpl implements ExpensesRepository {
   }
 
   Future<String> _getPrimaryVehicleId(String token) async {
+    if (_cachedPrimaryVehicleId != null &&
+        _cachedPrimaryVehicleId!.trim().isNotEmpty) {
+      return _cachedPrimaryVehicleId!;
+    }
+
     final uri = Uri.parse('${ApiConfig.baseUrl}/vehicles');
 
     final response = await _client.get(
@@ -313,6 +310,8 @@ class ExpensesRepositoryImpl implements ExpensesRepository {
       throw Exception('Не удалось определить автомобиль для расхода');
     }
 
+    _cachedPrimaryVehicleId = vehicleId;
+
     return vehicleId;
   }
 
@@ -338,27 +337,40 @@ class ExpensesRepositoryImpl implements ExpensesRepository {
       return {};
     }
 
-    final decoded = jsonDecode(body);
+    try {
+      final decoded = jsonDecode(body);
 
-    if (decoded is Map<String, dynamic>) {
-      return decoded;
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+
+      return {};
+    } catch (_) {
+      if (body.trimLeft().startsWith('<!DOCTYPE')) {
+        return {
+          'message':
+              'Backend вернул HTML вместо JSON. Проверь /api/expenses',
+        };
+      }
+
+      return {
+        'message': body,
+      };
     }
-
-    return {};
   }
 
   DateTime _parseMonthKey(String value) {
     final parts = value.split('-');
 
     if (parts.length != 2) {
-      throw Exception('Некорректный формат месяца');
+      throw Exception('Backend вернул некорректный месяц');
     }
 
     final year = int.tryParse(parts[0]);
     final month = int.tryParse(parts[1]);
 
     if (year == null || month == null || month < 1 || month > 12) {
-      throw Exception('Некорректный формат месяца');
+      throw Exception('Backend вернул некорректный месяц');
     }
 
     return DateTime(year, month);

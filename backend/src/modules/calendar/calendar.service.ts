@@ -3,6 +3,8 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../prisma';
 import { AppError } from '../../shared/errors/app-error';
 
+import { notificationGeneratorService } from '../notifications/notification-generator.service';
+
 import {
   CalendarEventDto,
   CalendarMetaDto,
@@ -118,6 +120,54 @@ function normalizeColorHex(value: string | null | undefined): string {
   }
 
   return colorHex;
+}
+
+
+const CALENDAR_REMINDER_DAYS_BEFORE = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function startOfDay(date: Date = new Date()): Date {
+  const result = new Date(date);
+
+  result.setHours(0, 0, 0, 0);
+
+  return result;
+}
+
+function diffInDays(targetDate: Date, fromDate: Date = new Date()): number {
+  const target = startOfDay(targetDate).getTime();
+  const from = startOfDay(fromDate).getTime();
+
+  return Math.ceil((target - from) / DAY_MS);
+}
+
+function notifyCalendarEventIfNeeded(params: {
+  userId: string;
+  eventId: string;
+  title: string;
+  eventDate: Date;
+}): void {
+  const daysLeft = diffInDays(params.eventDate);
+
+  if (daysLeft < 0) {
+    return;
+  }
+
+  if (daysLeft > CALENDAR_REMINDER_DAYS_BEFORE) {
+    return;
+  }
+
+  void notificationGeneratorService
+    .notifyServiceReminder({
+      userId: params.userId,
+      calendarEventId: params.eventId,
+      title: params.title,
+      eventDate: params.eventDate,
+      daysLeft,
+    })
+    .catch((error) => {
+      console.error('[notification:calendar:service-reminder]', error);
+    });
 }
 
 async function ensureVehicleBelongsToUser(
@@ -247,7 +297,15 @@ class CalendarService {
       select: calendarEventSelect,
     });
 
-    return toCalendarEventDto(event);
+    const eventDto = toCalendarEventDto(event);
+    notifyCalendarEventIfNeeded({
+      userId,
+      eventId: event.id,
+      title: event.title,
+      eventDate: event.eventDate,
+    });
+
+    return eventDto;
   }
 
   async updateCalendarEvent(
@@ -338,7 +396,16 @@ class CalendarService {
       select: calendarEventSelect,
     });
 
-    return toCalendarEventDto(event);
+    const eventDto = toCalendarEventDto(event);
+
+    notifyCalendarEventIfNeeded({
+      userId,
+      eventId: event.id,
+      title: event.title,
+      eventDate: event.eventDate,
+    });
+
+    return eventDto;
   }
 
   async deleteCalendarEvent(

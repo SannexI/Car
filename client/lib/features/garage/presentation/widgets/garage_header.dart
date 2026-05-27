@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
+import '../../../notifications/presentation/widgets/notification_bell_button.dart';
+
 class GarageHeader extends StatelessWidget {
   final String title;
   final VoidCallback onMenuTap;
@@ -14,11 +17,15 @@ class GarageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       child: Row(
         children: [
           _headerIconButton(
+            context: context,
             icon: Icons.menu_rounded,
             onTap: onMenuTap,
           ),
@@ -26,33 +33,18 @@ class GarageHeader extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
-                color: Colors.white,
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: colors.onSurface,
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ),
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              _headerIconButton(
-                icon: Icons.notifications_none_rounded,
-                onTap: onNotificationTap,
-              ),
-              Positioned(
-                top: 2,
-                right: 2,
-                child: Container(
-                  width: 12,
-                  height: 12,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFF5A52),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ],
+
+          // Был Stack с красной точкой всегда.
+          // Теперь точку показывает NotificationBellButton только если unreadCount > 0.
+          NotificationBellButton(
+            onTap: onNotificationTap,
           ),
         ],
       ),
@@ -60,9 +52,14 @@ class GarageHeader extends StatelessWidget {
   }
 
   Widget _headerIconButton({
+    required BuildContext context,
     required IconData icon,
     required VoidCallback onTap,
   }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return InkWell(
       borderRadius: BorderRadius.circular(18),
       onTap: onTap,
@@ -70,12 +67,17 @@ class GarageHeader extends StatelessWidget {
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: const Color(0xFF1A1C20).withOpacity(0.92),
+          color: isDark
+              ? AppColors.darkCard.withOpacity(0.92)
+              : colors.primary.withOpacity(0.08),
           borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: colors.onSurface.withOpacity(isDark ? 0.04 : 0.08),
+          ),
         ),
         child: Icon(
           icon,
-          color: Colors.white,
+          color: colors.onSurface,
           size: 24,
         ),
       ),
